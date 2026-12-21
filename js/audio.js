@@ -124,6 +124,42 @@ const Sound = (() => {
             mel: seq(`C5 E5 G5 C6 . G5 E5 .  D5 F5 A5 G5 . . E5 .  E5 G5 C6 B5 A5 G5 F5 A5  G5 E5 D5 E5 C5 . . .`),
             bass: seq(`C3 . C4 . G2 . C4 .  D3 . D4 . G2 . B3 .  A2 . A3 . F2 . F3 .  G2 . G3 . C3 . G2 .`)
         },
+        // ---- songs for the special meadow levels ----
+        buzz: {
+            bpm: 158, lead: 'square', mv: 0.045, bv: 0.13, drums: true,
+            mel: seq(`G5 F#5 G5 F#5 G5 B5 D6 .  E6 D6 C6 B5 A5 . . .  A5 G#5 A5 G#5 A5 C6 E6 .  D6 C6 B5 A5 G5 . . .`),
+            bass: seq(`G2 . D3 . G2 . D3 .  C3 . G3 . D3 . A3 .  A2 . E3 . A2 . E3 .  D3 . A3 . G2 . D3 .`)
+        },
+        fiesta: {
+            bpm: 172, lead: 'square', mv: 0.045, bv: 0.14, drums: true,
+            mel: seq(`E5 . E5 F5 E5 . C5 .  G5 . G5 A5 G5 . E5 .  D5 . D5 E5 F5 . A5 .  G5 F5 E5 D5 C5 . C6 .`),
+            bass: seq(`C3 . G3 G3 C3 . G3 .  C3 . G3 G3 C3 . G3 .  D3 . A3 A3 F2 . C3 .  G2 . D3 D3 C3 . G2 .`)
+        },
+        creek: {
+            bpm: 138, lead: 'triangle', mv: 0.09, bv: 0.12, drums: true,
+            mel: seq(`C5 E5 G5 C6 E6 C6 G5 E5  D5 F5 A5 D6 . A5 F5 .  B4 D5 G5 B5 D6 B5 G5 D5  C5 E5 G5 E6 C6 . . .`),
+            bass: seq(`C3 . . G3 C3 . G3 .  D3 . . A3 D3 . A3 .  G2 . . D3 G2 . D3 .  C3 . . G3 C3 . G2 .`)
+        },
+        sunset: {
+            bpm: 126, lead: 'square', mv: 0.04, bv: 0.13, drums: true, hold: 1.2,
+            mel: seq(`A4 . C5 E5 . D5 C5 .  B4 . D5 G5 . . E5 .  F5 . E5 C5 . D5 E5 .  D5 C5 B4 G4 A4 . . .`),
+            bass: seq(`A2 . E3 . A2 . E3 .  G2 . D3 . E2 . B2 .  F2 . C3 . F2 . C3 .  G2 . E2 . A2 . E3 .`)
+        },
+        lantern: {
+            bpm: 120, lead: 'triangle', mv: 0.095, bv: 0.12, drums: true, hold: 1.3,
+            mel: seq(`E5 . G5 A5 . C6 A5 .  G5 . E5 D5 E5 . . .  A5 . C6 D6 . E6 D6 .  C6 A5 G5 E5 A5 . . .`),
+            bass: seq(`A2 . E3 . A2 . E3 .  C3 . G3 . E2 . B2 .  F2 . C3 . D3 . A3 .  G2 . E2 . A2 . E3 .`)
+        },
+        night: {
+            bpm: 132, lead: 'triangle', mv: 0.09, bv: 0.13, drums: true,
+            mel: seq(`D5 . F5 . A5 . G5 F5  E5 . G5 . C5 . . .  D5 . F5 . A5 . C6 A5  A#5 A5 G5 E5 D5 . . .`),
+            bass: seq(`D3 . . D3 A2 . . .  C3 . . C3 G2 . . .  D3 . . D3 F2 . . .  G2 . A2 . D3 . A2 .`)
+        },
+        moon: {
+            bpm: 104, lead: 'triangle', mv: 0.09, bv: 0.12, drums: false, hold: 1.7,
+            mel: seq(`E5 . B5 . G5 . F#5 .  E5 . G5 . D5 . . .  C5 . G5 . E5 . B5 .  A5 . F#5 . B4 . D5 .`),
+            bass: seq(`E2 . B2 . E3 . B2 .  C3 . G3 . G2 . D3 .  A2 . E3 . C3 . G3 .  D3 . A2 . B2 . F#2 .`)
+        },
         ski: {
             bpm: 168, lead: 'sawtooth', mv: 0.035, bv: 0.13, drums: true,
             mel: seq(`A5 C6 E6 A6 G6 E6 C6 A5  G5 B5 D6 G6 E6 D6 B5 G5  E5 A5 C6 B5 A5 G5 E5 .  A5 E6 D6 C6 B5 A5 G5 .`),

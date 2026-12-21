@@ -6,7 +6,7 @@
 // 3 worlds x 11 levels. Each world repeats the family's favourite adventures:
 // skiing, biking, swimming, the trampoline park and space — with a meadow walk
 // before each one! The Grumpy Blob King is waiting at the end of each world.
-// (id and seed stay the same forever so saved stars and level layouts never move.)
+// (id and seed stay the same forever so saved stars stay put. What makes each meadow special is in modes/themes.js.)
 const LEVELS = [
     { id: 'w1-walk',  world: 1, mode: 'walk',  name: 'Axolotl Meadow',    d: 0.0,  pal: 0, seed: 1 * 7919 },
     { id: 'w1-ski',   world: 1, mode: 'ski',   name: 'Snowy Slopes',      d: 0.05, pal: 0, seed: 2 * 7919 },

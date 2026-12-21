@@ -41,7 +41,7 @@ const BlobKing = (() => {
     function build(level) {
         d = level.d; world = level.world;
         L = {
-            boss: true, solids: [{ x: -300, y: GY, w: W + 600, h: 300, kind: 'ground' }], plats: [], movers: [], fires: [], enemies: [], flowers: [],
+            boss: true, solids: [{ x: -300, y: GY, w: W + 600, h: 300, kind: 'ground' }], plats: [], movers: [], winds: [], fires: [], enemies: [], flowers: [],
             stars: [], tacos: [], babies: [], friends: [], decor: [], fireballs: [], end: W, flag: null, house: null,
             waves: [], lobs: [], check: { x: 0, on: false }
         };
