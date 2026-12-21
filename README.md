@@ -11,7 +11,7 @@ Open `index.html` in any web browser (double-click it). No installing needed!
 1. Press **1 Player** or **2 Players**.
 2. Pick who's playing — everyone has their own **special power**. In a
    2-player game, Player 1 picks first, then Player 2 picks someone different.
-3. Pick a level on the map. Beat a level to unlock the next one.
+3. Walk along the world map to a level and press Play. Beat a level to open the next one.
 
 ### Controls
 
@@ -47,6 +47,17 @@ and presses something first is Player 1. Reload the page to choose again.
   over if **both** players run out of hearts.
 - Either player can reach the finish to win the level for the team.
 
+## The world map
+
+One long path runs through all three worlds, from sunny day to sunset to night.
+
+- Walk with ← →, or tap a place to go there. Press SPACE or tap ▶ Play to start.
+- ↑ at the first level of a world takes you up the rainbow to its 3D level.
+- Drag the map (or tap 1, 2 or 3 at the top) to look around.
+- Places you haven't reached are hiding under sleepy clouds. Beat a level and the
+  path grows, the cloud pops and you walk to the new place!
+- The pink house at the start of the path is the Axolotl House.
+
 ## The goal: ★★★ on every level
 
 Every level has three stars to earn:
@@ -68,7 +79,7 @@ map forgets the flag.)
 ## 🏠 The Axolotl House
 
 Every baby you rescue moves into the Axolotl House when you finish the level —
-can you bring home all 108? Open it from the level map.
+can you bring home all 108? It's the pink house at the start of the world map.
 
 - Walk around and bump into babies (or tap them) to say hi. They all have names!
 - The gold stars you collect go in your star jar when you finish a level. Spend
@@ -222,7 +233,8 @@ js/modes/swim.js    swim levels
 js/modes/bounce.js  trampoline park levels
 js/modes/space.js   space levels
 js/modes/sky.js     3D sky path levels (how the 3D works is explained at the top!)
-js/game.js          level list, hearts & score, menus, main loop
+js/worldmap.js      the world map and its little pictures
+js/game.js          hearts & score, menus, main loop
 ```
 
 ### Things to try changing
@@ -233,6 +245,7 @@ js/game.js          level list, hearts & score, menus, main loop
   (`d` is how hard it is, from `0` to `1`).
 - **Change a meadow:** in `js/modes/themes.js`, change its colors (`pal`), its
   plants (`decor`) or how floaty it is (`gravity`). Try making it rain more tacos!
+- **Redraw a place on the map:** every level has a little picture in `js/worldmap.js`.
 - **Invent a toy or a hat:** add one to `TOYS` in `js/house.js` or `HATS` in `js/hats.js`.
 - **New axolotl jokes:** add to `AXOLOTL_QUIPS` in `js/art.js`.
 - **Change the music:** the songs are at the bottom of `js/audio.js` — each word

@@ -19,6 +19,7 @@
             </div>
         </div>
 
+        <div id="stageBox">
         <div id="stage">
             <canvas id="game" width="960" height="540"></canvas>
             <button id="btnPause" class="round-btn hidden" title="Pause (Esc)">⏸</button>
@@ -48,17 +49,14 @@
                 </div>
             </div>
 
-            <!-- LEVEL MAP -->
-            <div id="scr-levels" class="overlay">
-                <div class="menu-panel wide">
-                    <div class="menu-head">
-                        <button class="menu-item btn small ghost" data-action="to-chars">◀ <span id="playingAs"></span></button>
-                        <h2>Pick a Level</h2>
-                        <span id="totalStars" class="total-stars"></span>
-                        <button class="menu-item btn small pink" data-action="house">🏠 Axolotl House</button>
-                    </div>
-                    <div id="levelGrid"></div>
-                </div>
+            <!-- WORLD MAP: buttons on top of the map -->
+            <div id="mapBar">
+                <button class="btn small ghost" data-action="to-chars">◀ <span id="playingAs"></span></button>
+                <h2 id="mapTitle"></h2>
+                <button class="btn small map-world" data-action="map-world" data-world="0" title="Look at World 1">1</button>
+                <button class="btn small map-world" data-action="map-world" data-world="1" title="Look at World 2">2</button>
+                <button class="btn small map-world" data-action="map-world" data-world="2" title="Look at World 3">3</button>
+                <span id="totalStars" class="total-stars"></span>
             </div>
 
             <!-- PAUSE -->
@@ -69,7 +67,7 @@
                     <div class="col">
                         <button class="menu-item btn default" data-action="resume">▶ Keep Playing</button>
                         <button class="menu-item btn" data-action="restart">↻ Restart Level</button>
-                        <button class="menu-item btn" data-action="to-levels">🗺️ Level Map</button>
+                        <button class="menu-item btn" data-action="to-levels">🗺️ World Map</button>
                         <button class="menu-item btn pink" data-action="to-chars">👤 Change Character</button>
                         <button class="menu-item btn ghost music-btn" data-action="music">🔊</button>
                     </div>
@@ -134,6 +132,14 @@
             </div>
         </div>
 
+        <!-- WORLD MAP: the place you've picked -->
+        <div id="mapCard">
+            <span id="mapIcon"></span>
+            <div class="map-words"><b id="mapName"></b><span id="mapInfo"></span></div>
+            <button id="mapGo" class="btn pink" data-action="map-go">▶ Play!</button>
+        </div>
+        </div>
+
         <!-- Touch controls (phones & tablets) -->
         <div id="touch">
             <div class="tpad">
@@ -170,6 +176,7 @@
     <script src="js/modes/sky.js"></script>
     <script src="js/levels.js"></script>
     <script src="js/house.js"></script>
+    <script src="js/worldmap.js"></script>
     <script src="js/game.js"></script>
 </body>
 </html>

@@ -283,7 +283,7 @@ h2 {
 .cstats span { display: flex; justify-content: space-between; padding: 0 0.3em; }
 .cstats i { font-style: normal; letter-spacing: 0.05em; color: #5A1A6A; }
 
-/* ---------- Level map ---------- */
+/* ---------- World map ---------- */
 .total-stars {
     font-weight: 700;
     color: #B86B00;
@@ -292,57 +292,37 @@ h2 {
     padding: 0.2em 0.7em;
     white-space: nowrap;
 }
-.bonus-row .world-name { grid-row: auto; }
-.world-row {
-    display: grid;
-    grid-template-columns: 7.5em repeat(5, 1fr);
-    gap: 0.5em;
-    margin-bottom: 0.5em;
-    align-items: stretch;
+#stageBox { position: relative; }
+#mapBar, #mapCard { display: none; align-items: center; z-index: 6; }
+body.in-map #mapBar, body.in-map #mapCard { display: flex; }
+body.in-map #btnPause, body.touch.in-map:not(.portrait) #touch { display: none; }
+body.in-map #game { touch-action: none; }
+#mapBar {
+    position: absolute; top: 0; left: 0; right: 0;
+    font-size: calc(var(--u) * 1.75);
+    padding: 0.5em 0.6em; gap: 0.3em;
+    pointer-events: none;
 }
-.world-name {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 1.15em;
-    color: var(--pink);
-    text-align: left;
-    line-height: 1.1;
-    grid-row: span 3;
+#mapBar .btn { pointer-events: auto; }
+#mapBar h2 {
+    flex: 1; min-width: 0; text-align: center; font-size: 1.5em; color: #FFFFFF; line-height: 1.1;
+    text-shadow: 0 0.08em 0 #5A32A0, 0 0 0.3em #5A32A0, 0 0 0.3em #5A32A0;
 }
-.world-name small { font-size: 0.65em; color: #7A6A9A; font-weight: 600; }
-.level-btn {
-    font: inherit;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 0.35em 0.3em 0.4em;
-    border-radius: 0.9em;
-    border: 0.2em solid #FFFFFF;
-    color: #fff;
-    cursor: pointer;
-    box-shadow: 0 0.22em 0 rgba(0, 0, 0, 0.2);
-    transition: transform 0.1s;
-    min-width: 0;
+#mapCard {
+    position: absolute; left: 50%; bottom: calc(var(--u) * 1);
+    transform: translateX(-50%);
+    width: 66%;
+    font-size: calc(var(--u) * 1.75);
+    gap: 0.6em; padding: 0.35em 0.6em 0.35em 0.8em;
+    background: rgba(255, 255, 255, 0.95);
+    border: 0.2em solid var(--pink); border-radius: 1.2em;
+    box-shadow: 0 0.3em 1em rgba(20, 10, 60, 0.35);
 }
-.level-btn.w1 { background: linear-gradient(#56C2FF, #2F8FE0); }
-.level-btn.w2 { background: linear-gradient(#FF8FB1, #B45FC8); }
-.level-btn.w3 { background: linear-gradient(#3B4AA8, #1A1E5A); }
-.level-btn.boss {
-    grid-column: 2 / -1; flex-direction: row; justify-content: center; gap: 0.7em; padding: 0.15em 0.3em;
-    background: linear-gradient(90deg, #5A32A0, #A05BFF, #5A32A0); border-color: var(--gold);
-}
-.level-btn.w3d { background: linear-gradient(135deg, #FF5FA8, #FFB347 35%, #5FD35A 65%, #3D8BFF); }
-.level-btn:hover:not([disabled]) { transform: scale(1.04); }
-.level-btn[disabled] { filter: grayscale(0.8) brightness(0.8); cursor: not-allowed; opacity: 0.7; }
-.level-btn.next { animation: glow 1.2s ease-in-out infinite alternate; }
-@keyframes glow { from { box-shadow: 0 0 0 0 rgba(255, 212, 0, 0.9); } to { box-shadow: 0 0 0.3em 0.3em rgba(255, 212, 0, 0.6); } }
-.lv-icon { font-size: 1.5em; line-height: 1.2; }
-.lv-num { font-weight: 700; font-size: 0.8em; opacity: 0.85; }
-.lv-name { font-weight: 700; font-size: 0.9em; line-height: 1.1; text-shadow: 0 0.08em 0 rgba(0, 0, 0, 0.3); }
-.lv-stars { color: var(--gold); font-size: 1.1em; letter-spacing: 0.08em; text-shadow: 0 0.06em 0 #8A4B00; }
-.lv-stars em { font-style: normal; color: rgba(255, 255, 255, 0.35); text-shadow: none; }
+#mapIcon { font-size: 2em; line-height: 1; }
+.map-words { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.map-words b { font-size: 1.25em; color: var(--pink-dark); }
+.map-words span { font-weight: 600; color: #5A4A8A; }
+#mapGo:disabled { filter: grayscale(0.8); opacity: 0.7; cursor: not-allowed; }
 
 /* ---------- Level complete ---------- */
 .big-stars { font-size: 3.6em; line-height: 1.1; margin: 0.05em 0 0.1em; }
@@ -415,12 +395,15 @@ body.small .overlay {
 }
 body.small .panel { min-width: 0; width: 100%; }
 body.small .char-grid { grid-template-columns: repeat(3, 1fr); }
-body.small .world-row { grid-template-columns: repeat(2, 1fr); }
-body.small .world-name { grid-column: 1 / -1; grid-row: auto; flex-direction: row; gap: 0.5em; align-items: baseline; }
-body.small .level-btn.boss { grid-column: 1 / -1; }
 body.small .logo { font-size: 2.6em; }
 body.small .title-card { margin-top: 2em; }
 body.small .menu-head .spacer { display: none; }
+
+/* the map on small screens: bigger letters, and the card goes under the picture on phones held upright */
+body.small #mapBar { font-size: 11px; padding: 4px; }
+body.small #mapBar h2 { visibility: hidden; }
+body.small #mapCard { font-size: 12px; width: 78%; }
+body.small.portrait #mapCard { position: static; transform: none; width: auto; margin-top: 10px; font-size: 15px; }
 
 /* ---------- Axolotl House & shop ---------- */
 #houseBar { display: none; position: absolute; top: calc(var(--u) * 1); right: calc(var(--u) * 1); z-index: 5; font-size: calc(var(--u) * 1.9); }
