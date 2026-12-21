@@ -68,7 +68,7 @@ map forgets the flag.)
 ## 🏠 The Axolotl House
 
 Every baby you rescue moves into the Axolotl House when you finish the level —
-can you bring home all 99? Open it from the level map.
+can you bring home all 108? Open it from the level map.
 
 - Walk around and bump into babies (or tap them) to say hi. They all have names!
 - The gold stars you collect go in your star jar when you finish a level. Spend
@@ -79,11 +79,23 @@ can you bring home all 99? Open it from the level map.
 - Already played before the house was built? You start with some stars for the
   ratings you earned, and babies from your ★★★ levels have already moved in.
 
-## The 7 kinds of levels (3 worlds × 10 = 30 levels, plus 3 bonus 3D levels)
+## 👑 The Grumpy Blob King
+
+He's waiting at the end of every world, and he has stolen 3 baby axolotls!
+
+- Watch him squish down: that means he's about to hop at you. Get out of the way!
+- When he gets **dizzy**, jump on his head. 3 bops and you win. Every bop frees a
+  baby and drops stars.
+- In later worlds he makes shockwaves (jump over them), throws little blobs, and
+  leaps off the top of the screen — run away from the red shadow!
+- If you run out of hearts, he stays bopped: carry on from your last bop.
+- He might not be as mean as he looks... beat him in World 3 to find out why.
+
+## The kinds of levels (3 worlds × 11 = 33 levels, plus 3 bonus 3D levels)
 
 Every special level (ski, bike, swim, trampoline, space) comes right after a
 meadow walking level, so each world goes walk, ski, walk, bike, walk, swim, walk,
-trampoline, walk, space.
+trampoline, walk, space — and then the boss!
 
 - 🌸 **Meadow** – a real platformer! Bop grumpy purple blobs on the head (but not
   the red spiky ones!), jump over fire and pits, hit ⭐ boxes from below, bounce
@@ -168,6 +180,7 @@ js/checkpoint.js    the halfway flags
 js/levels.js        the list of all the levels
 js/house.js         the Axolotl House, its toys and the shop
 js/modes/walk.js    meadow levels
+js/modes/boss.js    the Grumpy Blob King
 js/modes/ski.js     ski levels
 js/modes/bike.js    bike levels
 js/modes/swim.js    swim levels

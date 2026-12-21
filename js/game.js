@@ -156,12 +156,13 @@ const Game = {
         Save.data.best[key] = { rating: Math.max(prev.rating, rating), score: Math.max(prev.score, this.levelScore) };
         const next = Math.min(MAIN_LEVELS - 1, lv.index + 1);
         if (!lv.bonus && next + 1 > Save.data.unlocked) { Save.data.unlocked = next + 1; Save.data.lastOpen = LEVELS[next].id; }
+        const newFriend = lv.id === 'w3-boss' && !prev.rating;
         const moved = House.levelDone(lv, this.stars, this.mode.data().babies);
         Save.write();
         Checkpoint.clear();
         this.setState('complete');
         Sound.stopMusic();
-        UI.showComplete(rating, pct, newBest, moved);
+        UI.showComplete(rating, pct, newBest, moved, newFriend);
     }
 };
 
@@ -310,10 +311,10 @@ const UI = {
         if (Game.pausedFrom === 'intro') Game.stateT = 40;
     },
 
-    showComplete(rating, pct, newBest, moved) {
+    showComplete(rating, pct, newBest, moved, newFriend) {
         const lv = Game.level;
         const last = lv.index === MAIN_LEVELS - 1;
-        this.el('cTitle').textContent = last ? '🎉 You beat the game! 🎉' : lv.mode === 'swim' ? '🏊 Swim Test Passed!' : lv.mode === 'bounce' ? '🥤 Slushy Time!' : lv.mode === 'sky' ? '🌈 Home Through the Sky!' : 'Level Complete!';
+        this.el('cTitle').textContent = last ? '🎉 You beat the game! 🎉' : lv.mode === 'swim' ? '🏊 Swim Test Passed!' : lv.mode === 'bounce' ? '🥤 Slushy Time!' : lv.mode === 'boss' ? '👑 You bopped the Blob King!' : lv.mode === 'sky' ? '🌈 Home Through the Sky!' : 'Level Complete!';
         this.el('cSub').textContent = `${lv.label} · ${lv.name}`;
         this.el('cStars').textContent = `${Game.stars} / ${Game.starsTotal}`;
         this.el('cBabies').textContent = `${Game.babies} / 3`;
@@ -325,7 +326,8 @@ const UI = {
             if (i < rating) setTimeout(() => { b.classList.add('on', 'pop'); Sound.play(i === 2 ? 'baby' : 'star'); }, 450 + i * 420);
         });
         this.el('cHouse').textContent = `🏠 +${Game.stars} ⭐ to spend` +
-            (moved ? ` · ${moved} new ${moved === 1 ? 'baby' : 'babies'} moved in!` : '');
+            (moved ? ` · ${moved} new ${moved === 1 ? 'baby' : 'babies'} moved in!` : '') +
+            (newFriend ? ' · So did the Blob King! 👑' : '');
         const hints = [];
         if (pct < 0.7) hints.push('collect 70% of the stars');
         if (Game.babies < 3) hints.push('find all 3 baby axolotls');
@@ -346,8 +348,8 @@ const UI = {
     showOver() {
         this.el('oSub').textContent = `${Game.level.label} · ${Game.level.name}`;
         const flag = !!Checkpoint.saved;
-        this.el('btnRetry').textContent = flag ? '🚩 Go from the Flag' : '↻ Try Again';
-        this.el('oHint').textContent = flag ? 'You made it to the checkpoint, so you can carry on from there!'
+        this.el('btnRetry').textContent = flag ? (Game.level.mode === 'boss' ? '👑 Keep Bopping!' : '🚩 Go from the Flag') : '↻ Try Again';
+        this.el('oHint').textContent = flag ? (Game.level.mode === 'boss' ? 'The Blob King is still sore from your bops, so you can carry on from there!' : 'You made it to the checkpoint, so you can carry on from there!')
             : 'Out of hearts — but heroes never give up! Tip: eat 🌮 tacos for extra hearts.';
         const over = this.el('btnStartOver');
         over.disabled = !flag;
@@ -462,7 +464,7 @@ const UI = {
                 total += rating;
                 const locked = !levelOpen(lv);
                 const b = document.createElement('button');
-                b.className = 'menu-item level-btn ' + (bonus ? 'w3d' : 'w' + (w + 1));
+                b.className = 'menu-item level-btn ' + (lv.mode === 'boss' ? 'boss ' : '') + (bonus ? 'w3d' : 'w' + (w + 1));
                 b.dataset.action = 'level';
                 b.dataset.idx = i;
                 if (locked) b.disabled = true;
@@ -609,7 +611,7 @@ function drawIntro(g) {
     rrect(g, W / 2 - 330, y - 110, 660, 230 + extra, 26); g.fill();
     g.lineWidth = 6; g.strokeStyle = '#FF4FA3'; g.stroke();
     if (Checkpoint.saved) outlinedText(g, '🚩 Back to the checkpoint!', W / 2, y - 134, 24, '#7FFFA0', '#0B4A2A');
-    outlinedText(g, lv.bonus ? `✨ 3D BONUS ${lv.world} ✨` : `WORLD ${lv.label}`, W / 2, y - 76, 22, '#FFD400', '#7A2A00');
+    outlinedText(g, lv.bonus ? `✨ 3D BONUS ${lv.world} ✨` : lv.mode === 'boss' ? `WORLD ${lv.world} BOSS` : `WORLD ${lv.label}`, W / 2, y - 76, 22, '#FFD400', '#7A2A00');
     outlinedText(g, `${MODES[lv.mode].icon} ${lv.name}`, W / 2, y - 34, 42, '#FFFFFF', '#FF4FA3');
     g.fillStyle = '#4A3A7A';
     g.font = `600 17px ${FONT}`;
@@ -631,7 +633,7 @@ function drawIntro(g) {
     drawBaby(g, W / 2 - 200, y + 96 + extra, Game.t, null, 0.7);
     g.fillStyle = '#6A4A9A';
     g.font = `700 17px ${FONT}`;
-    g.fillText('Find the 3 lost baby axolotls!', W / 2, y + 88 + extra);
+    g.fillText(lv.mode === 'boss' ? 'He took 3 baby axolotls. Rescue them!' : 'Find the 3 lost baby axolotls!', W / 2, y + 88 + extra);
     if (Game.stateT > 30 && Math.floor(Game.t / 20) % 2 === 0) {
         outlinedText(g, Input.isTouchDevice() ? 'Tap ⬆ to start!' : 'Press SPACE to start!', W / 2, y + 150 + extra, 22, '#FFFFFF', '#2A1060');
     }
