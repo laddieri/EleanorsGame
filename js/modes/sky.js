@@ -230,6 +230,10 @@ MODES.sky = (() => {
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        // the checkpoint goes at the start of the section closest to the middle
+        const off = (si) => Math.abs(si - S.finishSeg / 2);
+        const si = S.checks.reduce((a, b) => (off(b) < off(a) ? b : a));
+        S.check = { z: si * SEG + SEG, on: false };
         PL = [];
         Coop.each(Game.players, (pl, i) => {
             PL.push({
@@ -243,6 +247,12 @@ MODES.sky = (() => {
         cam = { x: 0, y: CAM_H, z: 1600 - BEHIND };
         skyX = 0;
         return { stars: total };
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        PL.forEach(p => { p.z = S.check.z; p.y = groundAt(p.z); p.inv = 90; });
+        cam.z = P.z - BEHIND; cam.y = P.y + CAM_H;
     }
 
     const active = (p) => !p.ko && !p.dead;
@@ -266,6 +276,9 @@ MODES.sky = (() => {
             if (Game.coop && Game.players[i].out && Game.state === 'play' && !P.ko) toBubble(P, 'Rescue me!');
         });
         P = PL[0];
+        if (!S.check.on && Game.state === 'play' && PL.some(p => active(p) && !p.falling && p.state === 'play' && p.z >= S.check.z)) {
+            Checkpoint.reach(S, W / 2, H / 2 - 60);
+        }
 
         // 2 players: whoever is ahead can't run too far away from their partner
         if (Game.coop) {
@@ -907,6 +920,7 @@ MODES.sky = (() => {
         PL.forEach((p, i) => put(p.z, ['player', p, i]));
         put(S.finishZ + 2600, ['home']);
         put(S.finishZ + 1, ['finish']);
+        put(S.check.z, ['check', S.check]);
 
         // paint from far away to close up
         for (let n = DRAW - 1; n >= 0; n--) {
@@ -937,6 +951,9 @@ MODES.sky = (() => {
                     case 'taco': at(g, project(o.x, o.y, o.z), () => drawTaco(g, 0, 0, Game.t, 1.8)); break;
                     case 'baby': at(g, project(o.x, o.y, o.z), () => drawBaby(g, 0, 20, Game.t, null, 1.5)); break;
                     case 'player': g.globalAlpha = 1; Game.use(it[2]); drawPlayer(g, o, it[2]); Game.use(-1); break;
+                    case 'check':
+                        for (const x of [-ROAD * 0.9, ROAD * 0.9]) at(g, project(x, groundAt(o.z), o.z), () => Checkpoint.drawFlag(g, 0, 0, o.on, 1.6));
+                        break;
                     case 'home': drawHome(g); break;
                     case 'finish': drawFinish(g); break;
                 }
@@ -973,6 +990,7 @@ MODES.sky = (() => {
         music: 'sky', icon: '🌈',
         tip: 'It\'s 3D! ← → steer · SPACE jump gaps & hedges · ↓ slow down · bop blobs, bounce on flowers!',
         debug: () => ({ S, P, PL, cam }),
+        data: () => S, resume,
         init, update, draw, dying, progress
     };
 })();

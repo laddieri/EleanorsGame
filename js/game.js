@@ -1,86 +1,8 @@
 // ============================================================
-//  GAME: levels, hearts & score, menus, the HUD and the main
+//  GAME: hearts & score, menus, the HUD and the main
 //  loop that runs everything 60 times a second.
 // ============================================================
 'use strict';
-
-// 3 worlds x 10 levels. Each world repeats the family's favourite adventures:
-// skiing, biking, swimming, the trampoline park and space — with a meadow walk
-// before each one!
-// (id and seed stay the same forever so saved stars and level layouts never move.)
-const LEVELS = [
-    { id: 'w1-walk',  world: 1, mode: 'walk',  name: 'Axolotl Meadow',    d: 0.0,  pal: 0, seed: 1 * 7919 },
-    { id: 'w1-ski',   world: 1, mode: 'ski',   name: 'Snowy Slopes',      d: 0.05, pal: 0, seed: 2 * 7919 },
-    { id: 'w1-walk2', world: 1, mode: 'walk',  name: 'Bumblebee Field',   d: 0.04, pal: 0, seed: 1301 },
-    { id: 'w1-bike',  world: 1, mode: 'bike',  name: 'Ramp Town',         d: 0.1,  pal: 0, seed: 3 * 7919 },
-    { id: 'w1-walk3', world: 1, mode: 'walk',  name: 'Taco Hill',         d: 0.07, pal: 0, seed: 1302 },
-    { id: 'w1-swim',  world: 1, mode: 'swim',  name: 'City Pool',         d: 0.08, pal: 0, seed: 101 },
-    { id: 'w1-walk4', world: 1, mode: 'walk',  name: 'Rainbow Creek',     d: 0.1,  pal: 0, seed: 1303 },
-    { id: 'w1-bounce', world: 1, mode: 'bounce', name: 'Bounce Park',     d: 0.1,  pal: 0, seed: 111 },
-    { id: 'w1-walk5', world: 1, mode: 'walk',  name: 'Picnic Park',       d: 0.13, pal: 0, seed: 1304 },
-    { id: 'w1-space', world: 1, mode: 'space', name: 'Starry Space',      d: 0.12, pal: 0, seed: 4 * 7919 },
-    { id: 'w2-walk',  world: 2, mode: 'walk',  name: 'Sunset Hills',      d: 0.4,  pal: 1, seed: 5 * 7919 },
-    { id: 'w2-ski',   world: 2, mode: 'ski',   name: 'Snowball Peak',     d: 0.45, pal: 1, seed: 6 * 7919 },
-    { id: 'w2-walk2', world: 2, mode: 'walk',  name: 'Golden Grove',      d: 0.42, pal: 1, seed: 2301 },
-    { id: 'w2-bike',  world: 2, mode: 'bike',  name: 'Big City Jumps',    d: 0.5,  pal: 1, seed: 7 * 7919 },
-    { id: 'w2-walk3', world: 2, mode: 'walk',  name: 'Pinky Pond',        d: 0.47, pal: 1, seed: 2302 },
-    { id: 'w2-swim',  world: 2, mode: 'swim',  name: 'Sunset Splash',     d: 0.5,  pal: 1, seed: 202 },
-    { id: 'w2-walk4', world: 2, mode: 'walk',  name: 'Lantern Lane',      d: 0.52, pal: 1, seed: 2303 },
-    { id: 'w2-bounce', world: 2, mode: 'bounce', name: 'Super Bounce Arena', d: 0.5, pal: 1, seed: 222 },
-    { id: 'w2-walk5', world: 2, mode: 'walk',  name: 'Dusky Meadow',      d: 0.56, pal: 1, seed: 2304 },
-    { id: 'w2-space', world: 2, mode: 'space', name: 'Asteroid Alley',    d: 0.55, pal: 1, seed: 8 * 7919 },
-    { id: 'w3-walk',  world: 3, mode: 'walk',  name: 'Firefly Forest',    d: 0.8,  pal: 2, seed: 9 * 7919 },
-    { id: 'w3-ski',   world: 3, mode: 'ski',   name: 'Midnight Mountain', d: 0.85, pal: 2, seed: 10 * 7919 },
-    { id: 'w3-walk2', world: 3, mode: 'walk',  name: 'Moonbeam Marsh',    d: 0.82, pal: 2, seed: 3301 },
-    { id: 'w3-bike',  world: 3, mode: 'bike',  name: 'Neon Night Ride',   d: 0.9,  pal: 2, seed: 11 * 7919 },
-    { id: 'w3-walk3', world: 3, mode: 'walk',  name: 'Owl Hollow',        d: 0.87, pal: 2, seed: 3302 },
-    { id: 'w3-swim',  world: 3, mode: 'swim',  name: 'Night Swim',        d: 0.9,  pal: 2, seed: 303 },
-    { id: 'w3-walk4', world: 3, mode: 'walk',  name: 'Glowworm Gully',    d: 0.92, pal: 2, seed: 3303 },
-    { id: 'w3-bounce', world: 3, mode: 'bounce', name: 'Glow Bounce',     d: 0.9,  pal: 2, seed: 333 },
-    { id: 'w3-walk5', world: 3, mode: 'walk',  name: 'Starlight Path',    d: 0.96, pal: 2, seed: 3304 },
-    { id: 'w3-space', world: 3, mode: 'space', name: 'Comet Chase',       d: 1.0,  pal: 2, seed: 12 * 7919 },
-    // 3D bonus levels! Each one opens as soon as you reach its world.
-    { id: 'b1-sky', world: 1, bonus: true, mode: 'sky', name: 'Cloud Path 3D',     d: 0.05, pal: 0, seed: 4401 },
-    { id: 'b2-sky', world: 2, bonus: true, mode: 'sky', name: 'Sunset Skyway 3D',  d: 0.45, pal: 1, seed: 4402 },
-    { id: 'b3-sky', world: 3, bonus: true, mode: 'sky', name: 'Starlight Road 3D', d: 0.85, pal: 2, seed: 4403 }
-].map((l, i, all) => Object.assign(l, {
-    index: i,
-    label: l.bonus ? `3D-${l.world}`
-                   : `${l.world}-${all.slice(0, i).filter(o => o.world === l.world && !o.bonus).length + 1}`
-}));
-
-// The main adventure (bonus levels sit outside it and don't change what's unlocked)
-const MAIN_LEVELS = LEVELS.filter(l => !l.bonus).length;
-
-// Can you play this level yet?
-function levelOpen(lv) {
-    if (!lv.bonus) return lv.index < Save.data.unlocked;
-    const first = LEVELS.find(l => !l.bonus && l.world === lv.world);
-    return first.index < Save.data.unlocked;
-}
-
-// Saves remember the furthest unlocked level by its id (lastOpen), so adding
-// new levels never scrambles anyone's progress. Older saves are converted here.
-(function migrateSave() {
-    const d = Save.data;
-    const pick = (list, n) => list[Math.max(0, Math.min(list.length, n || 1) - 1)];
-    if (!d.ids) {
-        // very first version: stars stored by level number, 12 levels
-        const OLD = ['w1-walk', 'w1-ski', 'w1-bike', 'w1-space', 'w2-walk', 'w2-ski', 'w2-bike', 'w2-space', 'w3-walk', 'w3-ski', 'w3-bike', 'w3-space'];
-        const best = {};
-        for (const k in d.best) if (OLD[+k]) best[OLD[+k]] = d.best[k];
-        d.best = best;
-        d.lastOpen = pick(OLD, d.unlocked);
-        d.ids = true;
-    }
-    if (!d.lastOpen) {
-        // second version: 15 levels (with swimming), unlock stored by level number
-        const V2 = ['w1-walk', 'w1-ski', 'w1-bike', 'w1-swim', 'w1-space', 'w2-walk', 'w2-ski', 'w2-bike', 'w2-swim', 'w2-space', 'w3-walk', 'w3-ski', 'w3-bike', 'w3-swim', 'w3-space'];
-        d.lastOpen = pick(V2, d.unlocked);
-    }
-    d.unlocked = Math.max(1, LEVELS.findIndex(l => l.id === d.lastOpen) + 1);
-    Save.write();
-})();
 
 const WORLD_NAMES = ['Sunny Days', 'Sunset Adventure', 'Starlight Night'];
 
@@ -113,11 +35,14 @@ const Game = {
     setState(s) {
         this.state = s;
         this.stateT = 0;
+        document.body.classList.toggle('in-house', s === 'house');
         Input.clearPressed();
     },
 
-    startLevel(i) {
+    // fromCheck = carry on from the checkpoint flag instead of the beginning
+    startLevel(i, fromCheck = false) {
         const lv = LEVELS[i];
+        if (!fromCheck) Checkpoint.clear();
         this.level = lv;
         this.mode = MODES[lv.mode];
         const picks = this.twoP ? this.picks : [this.picks[0]];
@@ -130,6 +55,7 @@ const Game = {
         FX.clear();
         const info = this.mode.init(lv);
         this.starsTotal = info.stars;
+        if (Checkpoint.saved) { Checkpoint.restore(this.mode.data()); this.mode.resume(); }
         UI.hide();
         this.setState('intro');
         Sound.music(this.mode.music);
@@ -184,6 +110,19 @@ const Game = {
         return true;
     },
 
+    // Visit the Axolotl House
+    enterHouse() {
+        this.mode = null;
+        this.players = (this.twoP ? this.picks : [this.picks[0]]).map(c => ({ char: c }));
+        Input.setSplit(this.players.length > 1);
+        this.use(-1);
+        FX.clear();
+        House.init();
+        UI.hide();
+        this.setState('house');
+        Sound.music('house');
+    },
+
     // Back to the menus: everyone shares the controls again
     endLevel() {
         this.players = [];
@@ -217,10 +156,12 @@ const Game = {
         Save.data.best[key] = { rating: Math.max(prev.rating, rating), score: Math.max(prev.score, this.levelScore) };
         const next = Math.min(MAIN_LEVELS - 1, lv.index + 1);
         if (!lv.bonus && next + 1 > Save.data.unlocked) { Save.data.unlocked = next + 1; Save.data.lastOpen = LEVELS[next].id; }
+        const moved = House.levelDone(lv, this.stars, this.mode.data().babies);
         Save.write();
+        Checkpoint.clear();
         this.setState('complete');
         Sound.stopMusic();
-        UI.showComplete(rating, pct, newBest);
+        UI.showComplete(rating, pct, newBest, moved);
     }
 };
 
@@ -306,6 +247,7 @@ const UI = {
         if (c === 'chars') { if (this.pickFor === 1) this.showChars(0); else this.show('title'); }
         else if (c === 'levels') this.showChars();
         else if (c === 'pause') this.resume();
+        else if (c === 'shop') this.closeShop();
         else if (c === 'complete' || c === 'over') this.showLevels();
     },
 
@@ -341,6 +283,7 @@ const UI = {
     },
 
     showLevels() {
+        Checkpoint.clear();
         Game.setState('menu');
         Game.mode = null;
         Game.endLevel();
@@ -367,7 +310,7 @@ const UI = {
         if (Game.pausedFrom === 'intro') Game.stateT = 40;
     },
 
-    showComplete(rating, pct, newBest) {
+    showComplete(rating, pct, newBest, moved) {
         const lv = Game.level;
         const last = lv.index === MAIN_LEVELS - 1;
         this.el('cTitle').textContent = last ? '🎉 You beat the game! 🎉' : lv.mode === 'swim' ? '🏊 Swim Test Passed!' : lv.mode === 'bounce' ? '🥤 Slushy Time!' : lv.mode === 'sky' ? '🌈 Home Through the Sky!' : 'Level Complete!';
@@ -381,6 +324,8 @@ const UI = {
             b.classList.remove('on', 'pop');
             if (i < rating) setTimeout(() => { b.classList.add('on', 'pop'); Sound.play(i === 2 ? 'baby' : 'star'); }, 450 + i * 420);
         });
+        this.el('cHouse').textContent = `🏠 +${Game.stars} ⭐ to spend` +
+            (moved ? ` · ${moved} new ${moved === 1 ? 'baby' : 'babies'} moved in!` : '');
         const hints = [];
         if (pct < 0.7) hints.push('collect 70% of the stars');
         if (Game.babies < 3) hints.push('find all 3 baby axolotls');
@@ -400,7 +345,60 @@ const UI = {
 
     showOver() {
         this.el('oSub').textContent = `${Game.level.label} · ${Game.level.name}`;
+        const flag = !!Checkpoint.saved;
+        this.el('btnRetry').textContent = flag ? '🚩 Go from the Flag' : '↻ Try Again';
+        this.el('oHint').textContent = flag ? 'You made it to the checkpoint, so you can carry on from there!'
+            : 'Out of hearts — but heroes never give up! Tip: eat 🌮 tacos for extra hearts.';
+        const over = this.el('btnStartOver');
+        over.disabled = !flag;
+        over.style.display = flag ? '' : 'none';
         this.show('over');
+    },
+
+    // ----- Mama's shop in the Axolotl House -----
+    showShop(tab, who) {
+        this.shopTab = tab;
+        this.shopFor = who;
+        this.el('shopMsg').textContent = 'Collect stars in the levels, then spend them here!';
+        this.buildShop();
+        this.show('shop');
+        Sound.play('click');
+    },
+
+    closeShop() {
+        this.hide();
+        Input.clearPressed();
+    },
+
+    buildShop() {
+        const D = House.data, toys = this.shopTab === 'toys';
+        this.el('shopStars').textContent = `⭐ ${D.stars.toLocaleString()}`;
+        document.querySelectorAll('.shop-tab').forEach(b => b.classList.toggle('pink', b.dataset.tab === this.shopTab));
+        this.el('shopWho').innerHTML = toys ? '' : CHARACTERS.map(c =>
+            `<button class="menu-item who${c === this.shopFor ? ' on' : ''}" data-action="shop-who" data-id="${c.id}">${c.emoji} ${c.name}</button>`).join('');
+        const card = (it, action, mine, on, pic, desc) => {
+            const tag = on ? '✓ Wearing it' : mine ? (toys ? '✓ In your house' : 'Put it on') : `⭐ ${it.price}`;
+            const cls = mine ? ' mine' : D.stars < it.price ? ' pricey' : '';
+            return `<button class="menu-item shop-card${cls}${on ? ' on' : ''}" data-action="${action}" data-id="${it.id}">` +
+                `${pic}<b>${it.name}</b>${desc ? `<small>${desc}</small>` : ''}<span class="tag-price">${tag}</span></button>`;
+        };
+        this.el('shopGrid').innerHTML = toys
+            ? House.TOYS.map(o => card(o, 'buy-toy', House.owns(o.id), false, `<span class="shop-pic">${o.emoji}</span>`, o.desc)).join('')
+            : HATS.map(h => card(h, 'hat', D.hats.includes(h.id), D.wear[this.shopFor.id] === h.id, '<canvas class="hat-prev" width="200" height="150"></canvas>')).join('');
+        // show the hats on whoever is trying them on
+        document.querySelectorAll('.hat-prev').forEach((cv, i) => {
+            const c = this.shopFor;
+            drawChar(cv.getContext('2d'), c, 100, 145, { t: 60, facing: 1, hat: HATS[i].id, scale: 88 / Math.max(c.h, c.w * 0.8) });
+        });
+    },
+
+    // Redraw the shop after a click, keeping the same button highlighted
+    refreshShop(msg) {
+        const { action, id } = this.sel ? this.sel.dataset : {};
+        if (msg) this.el('shopMsg').textContent = msg;
+        this.buildShop();
+        const again = this.items().find(b => b.dataset.action === action && b.dataset.id === id);
+        this.select(again || this.items()[0], false);
     },
 
     buildChars() {
@@ -506,7 +504,15 @@ const UI = {
         else if (a === 'to-chars') this.showChars(0);
         else if (a === 'to-levels') this.showLevels();
         else if (a === 'resume') this.resume();
-        else if (a === 'restart' || a === 'replay' || a === 'retry') Game.startLevel(Game.level.index);
+        else if (a === 'retry') Game.startLevel(Game.level.index, !!Checkpoint.saved);
+        else if (a === 'house') Game.enterHouse();
+        else if (a === 'shop') this.showShop('toys', Game.players[0].char);
+        else if (a === 'shop-close') this.closeShop();
+        else if (a === 'shop-tab') { this.select(el, false); this.shopTab = el.dataset.tab; this.refreshShop(); this.select(el, false); }
+        else if (a === 'shop-who') { this.select(el, false); this.shopFor = CHAR_BY_ID[el.dataset.id]; this.refreshShop(`What should ${this.shopFor.name} wear?`); }
+        else if (a === 'buy-toy') { this.select(el, false); this.refreshShop(House.buyToy(el.dataset.id)); }
+        else if (a === 'hat') { this.select(el, false); this.refreshShop(House.pickHat(el.dataset.id, this.shopFor)); }
+        else if (a === 'restart' || a === 'replay') Game.startLevel(Game.level.index);
         else if (a === 'next') {
             const n = this.nextLevel();
             if (n) Game.startLevel(n.index); else this.showLevels();
@@ -602,6 +608,7 @@ function drawIntro(g) {
     const extra = Game.coop ? 26 : 0;     // room for the 2-player controls
     rrect(g, W / 2 - 330, y - 110, 660, 230 + extra, 26); g.fill();
     g.lineWidth = 6; g.strokeStyle = '#FF4FA3'; g.stroke();
+    if (Checkpoint.saved) outlinedText(g, '🚩 Back to the checkpoint!', W / 2, y - 134, 24, '#7FFFA0', '#0B4A2A');
     outlinedText(g, lv.bonus ? `✨ 3D BONUS ${lv.world} ✨` : `WORLD ${lv.label}`, W / 2, y - 76, 22, '#FFD400', '#7A2A00');
     outlinedText(g, `${MODES[lv.mode].icon} ${lv.name}`, W / 2, y - 34, 42, '#FFFFFF', '#FF4FA3');
     g.fillStyle = '#4A3A7A';
@@ -678,6 +685,11 @@ function tick() {
             FX.update();
             if (Game.stateT === 100) UI.showOver();
             break;
+        case 'house':
+            if (Input.pressed.pause && !UI.active()) { UI.showLevels(); break; }
+            House.update();
+            FX.update();
+            break;
         case 'complete':
         case 'over':
         case 'menu':
@@ -695,6 +707,8 @@ function render() {
         Game.mode.draw(ctx);
         ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         drawHUD(ctx);
+    } else if (Game.state === 'house') {
+        House.draw(ctx);
     } else {
         drawTitleScene(ctx);
         FX.draw(ctx);
@@ -783,6 +797,11 @@ function boot() {
         if (el && !el.disabled) UI.onAction(el);
     });
     document.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
+    canvas.addEventListener('pointerdown', (e) => {
+        if (Game.state !== 'house' || UI.active()) return;
+        const r = canvas.getBoundingClientRect();
+        House.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+    });
     document.getElementById('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); UI.pause(); });
     document.querySelectorAll('.music-btn').forEach(b => { b.textContent = Sound.isMusicOn() ? '🔊' : '🔇'; });
     // hovering with the mouse moves the menu highlight too

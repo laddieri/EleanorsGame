@@ -149,11 +149,33 @@ MODES.bike = (() => {
         return (b - a) / 4;
     }
 
+    // Find a flat bit of road near the middle, with no hurdles right after it
+    function findCheck() {
+        const mid = (200 + B.finishX) / 2;
+        const clear = (x) => {
+            for (let k = -60; k <= 260; k += 40) { const s = segAt(x + k); if (!s || s.type !== 'flat') return false; }
+            return !B.barriers.some(b => b.x > x - 80 && b.x < x + 320);
+        };
+        for (let r = 0; r < 3000; r += 20) {
+            if (clear(mid - r)) return mid - r;
+            if (clear(mid + r)) return mid + r;
+        }
+        return 400;
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        PL.forEach((p, i) => { p.x = p.safeX = B.check.x - i * 50; p.vx = base(); p.inv = 90; });
+        PL[0].followers = B.babies.filter(b => b.got);
+        camX = P.x - 260;
+    }
+
     function init(level) {
         t = 0;
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        B.check = { x: findCheck(), on: false };
         PL = Game.players.map((pl, i) => ({
             x: 200 - i * 70, y: BASE, vx: 0, vy: 0, ground: true, rot: 0, rotV: 0, spinAcc: 0, airT: 0,
             crash: 0, inv: 0, lipT: 0, jumpBuf: 0, boost: 0, safeX: 200 - i * 70, bubble: 0, bubbleFrom: 0, dead: false, wheel: 0,
@@ -200,6 +222,10 @@ MODES.bike = (() => {
         const cam0 = camX, camY0 = camY;
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
+        if (!B.check.on && Game.state === 'play') {
+            const first = PL.find(p => active(p) && p.x >= B.check.x);
+            if (first) Checkpoint.reach(B, B.check.x + 60, BASE - 120);
+        }
         if (!Game.coop) return;
 
         // 2 players share the screen: if you fall way behind, you bubble along
@@ -658,6 +684,7 @@ MODES.bike = (() => {
             for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#FFFFFF' : '#E53935'; g.fillRect(-20 + i * 10, -26, 10, 10); }
             g.restore();
         }
+        Checkpoint.drawFlag(g, B.check.x - camX, BASE - camY, B.check.on);
         // finish arch
         const fx = B.finishX - camX, fy = BASE - camY;
         if (fx > -200 && fx < W + 200) {
@@ -700,6 +727,7 @@ MODES.bike = (() => {
         music: 'bike', icon: '🚲',
         tip: '→ pedal faster · ← brake · SPACE hop · in the air hold ← or → to FLIP!',
         debug: () => ({ B, P, PL }),
+        data: () => B, resume,
         init, update, draw, dying, progress
     };
 })();

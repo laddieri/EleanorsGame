@@ -415,3 +415,37 @@ body.small .world-name { grid-column: 1 / -1; grid-row: auto; flex-direction: ro
 body.small .logo { font-size: 2.6em; }
 body.small .title-card { margin-top: 2em; }
 body.small .menu-head .spacer { display: none; }
+
+/* ---------- Axolotl House & shop ---------- */
+#houseBar { display: none; position: absolute; top: calc(var(--u) * 1); right: calc(var(--u) * 1); z-index: 5; font-size: calc(var(--u) * 1.9); }
+body.in-house #houseBar { display: flex; }
+body.in-house #btnPause { display: none; }
+.house-news { color: #C2185B; font-weight: 700; margin-top: 0.5em; }
+.shop-msg { color: #C2185B; font-weight: 700; min-height: 1.4em; margin-bottom: 0.4em; }
+.shop-who { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em; margin-bottom: 0.5em; }
+.shop-who:empty { display: none; }
+.who {
+    font: inherit; font-size: 0.8em; font-weight: 600; cursor: pointer;
+    border: 0.15em solid #C9BDF0; border-radius: 1em; padding: 0.15em 0.6em;
+    background: #F6F2FF; color: #5A4A8A;
+}
+.who.on { background: var(--blue); border-color: var(--blue-dark); color: #fff; }
+.shop-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5em; }
+.shop-card {
+    font: inherit; font-size: 0.85em; cursor: pointer; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; gap: 0.15em;
+    padding: 0.5em 0.3em; min-width: 0;
+    border: 0.2em solid #FFB6D9; border-radius: 0.9em;
+    background: linear-gradient(#FFFFFF, #FFEAF5);
+    box-shadow: 0 0.2em 0 rgba(0, 0, 0, 0.12);
+}
+.shop-card small { font-size: 0.8em; color: #7A6A9A; line-height: 1.15; flex: 1; }
+.shop-pic { font-size: 2.6em; line-height: 1.2; }
+.hat-prev { width: 80%; aspect-ratio: 4 / 3; height: auto; }
+.tag-price { font-weight: 700; background: #FFF4C2; color: #8A4B00; border-radius: 1em; padding: 0.05em 0.7em; white-space: nowrap; }
+.shop-card.pricey .tag-price { background: #EEE8FF; color: #7A6A9A; }
+.shop-card.mine { border-color: #3DDC84; }
+.shop-card.mine .tag-price { background: #D6F9E4; color: #0B6A3A; }
+.shop-card.on { background: linear-gradient(#FFFFFF, #D6F9E4); }
+body.small .shop-grid { grid-template-columns: repeat(2, 1fr); }
+body.small .menu-head { flex-wrap: wrap; }

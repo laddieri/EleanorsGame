@@ -96,6 +96,7 @@ MODES.space = (() => {
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        S.check = { x: S.len * 0.47, on: false };
         PL = [];
         Coop.each(Game.players, (pl, i) => {
             const c = Game.char;
@@ -105,6 +106,18 @@ MODES.space = (() => {
         P = PL[0];
         camX = 0;
         return { stars: total };
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        camX = S.check.x - 170;
+        // comets we already passed don't come back
+        S.comets = S.comets.filter(cm => cm.spawnX > camX + W + 500);
+        PL.forEach((p, i) => {
+            p.y = clamp(S.laneY(S.check.x) + (Game.coop ? (i ? 45 : -45) : 0), 60, H - 60);
+            p.ri = S.rings.filter(r => r.x <= S.check.x).length;
+            p.inv = 120;
+        });
     }
 
     function hit(fromY) {
@@ -156,6 +169,10 @@ MODES.space = (() => {
             }
         });
         P = PL[0];
+        if (!S.check.on && Game.state === 'play') {
+            const first = PL.find(p => active(p) && camX + p.sx >= S.check.x);
+            if (first) Checkpoint.reach(S, S.check.x + 60, clamp(first.y - 60, 120, H - 120));
+        }
     }
 
     function updateOne(i) {
@@ -342,6 +359,13 @@ MODES.space = (() => {
             g.beginPath(); g.ellipse(x, rg.y, 16, 50, 0, Math.PI / 2, Math.PI * 1.5); g.stroke();
         }
         drawStation(g);
+        // the checkpoint: a line of glowing lights with a flag at the bottom
+        const kx = S.check.x - camX;
+        if (kx > -80 && kx < W + 80) {
+            g.fillStyle = S.check.on ? 'rgba(61,220,132,0.7)' : 'rgba(255,255,255,0.45)';
+            for (let y = 20; y < H - 90; y += 34) { g.beginPath(); g.arc(kx, y, 5 + Math.sin(t * 0.1 + y) * 1.5, 0, TAU); g.fill(); }
+            Checkpoint.drawFlag(g, kx, H - 4, S.check.on);
+        }
         for (const s of S.stars) {
             if (s.got) continue;
             const x = s.x - camX;
@@ -393,6 +417,7 @@ MODES.space = (() => {
         music: 'space', icon: '🚀',
         tip: 'Hold SPACE to fly up · ← → move · fly through rings, dodge rocks & comets!',
         debug: () => ({ S, P, PL, camX }),
+        data: () => S, resume,
         init, update, draw, dying, progress
     };
 })();

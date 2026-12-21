@@ -39,6 +39,7 @@ const CHARACTERS = [
             eyes(g, 10, 19, 2, 3, o);
             px(g, '#FF69B4', 12, 6, 8, 2);                    // smile
             legs(g, '#FDBCB4', 10, 18, 24, 4, 8, o);
+            if (o.hat) return;                                // wearing a hat from the shop instead of the crown
             px(g, '#FFD700', 8, -4, 4, 4); px(g, '#FFD700', 14, -6, 4, 6); px(g, '#FFD700', 20, -4, 4, 4); // crown
             px(g, '#FFD700', 8, -1, 16, 2);
             px(g, '#FF1493', 9, -3, 2, 2); px(g, '#00BFFF', 15, -5, 2, 2); px(g, '#FF1493', 21, -3, 2, 2);
@@ -59,6 +60,7 @@ const CHARACTERS = [
             eyes(g, 9, 17, 2, 2, o);
             px(g, '#FF69B4', 11, 5, 6, 2);
             legs(g, '#1A4E9A', 7, 16, 21, 5, 7, o);
+            if (o.hat) return;                                // wearing a hat from the shop instead of the cap
             px(g, '#4169E1', 7, -3, 14, 2);                   // cap
             px(g, '#4169E1', 9, -5, 10, 2);
             px(g, '#4169E1', 19, -3, 6, 2);                   // cap brim
@@ -291,10 +293,10 @@ const CHAR_BY_ID = {};
 CHARACTERS.forEach(c => { CHAR_BY_ID[c.id] = c; });
 
 // Draw a character standing with feet at (x, y).
-// o: { t, facing, run, air, sx, sy, rot, scale, alpha }
+// o: { t, facing, run, air, sx, sy, rot, scale, alpha, hat }
 function drawChar(g, ch, x, y, o = {}) {
     const t = o.t || 0;
-    const opts = { t, run: !!o.run, air: !!o.air, blink: (t % 190) < 7 };
+    const opts = { t, run: !!o.run, air: !!o.air, blink: (t % 190) < 7, hat: o.hat || House.hatOf(ch) };
     const s = ch.scale * (o.scale || 1);
     g.save();
     g.translate(x, y);
@@ -307,5 +309,6 @@ function drawChar(g, ch, x, y, o = {}) {
     g.translate(-ch.cx, -ch.bottom);
     if (o.alpha != null) g.globalAlpha = o.alpha;
     ch.draw(g, opts);
+    if (opts.hat) drawHat(g, opts.hat, ch.id, t);
     g.restore();
 }

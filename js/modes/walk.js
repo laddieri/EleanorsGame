@@ -277,10 +277,42 @@ MODES.walk = (() => {
         };
     }
 
+    // Find a safe bit of grass near the middle of the level for the checkpoint flag
+    function findCheck() {
+        const mid = (120 + L.flag.x) / 2;
+        const clear = (x, noBlobs) =>
+            L.solids.some(s => s.kind === 'ground' && x > s.x + 70 && x < s.x + s.w - 110) &&
+            !L.solids.some(s => s.kind !== 'ground' && s.x < x + 60 && s.x + s.w > x - 60) &&
+            !L.fires.some(f => Math.abs(f.x + 15 - x) < 110) &&
+            !L.flowers.some(f => Math.abs(f.x - x) < 80) &&
+            !(noBlobs && L.enemies.some(e => e.minX < x + 70 && e.maxX > x - 70));
+        for (const noBlobs of [true, false]) {
+            for (let r = 0; r < 1600; r += 20) {
+                if (clear(mid - r, noBlobs)) return mid - r;
+                if (clear(mid + r, noBlobs)) return mid + r;
+            }
+        }
+        return 300;
+    }
+
+    // Start again from the checkpoint flag
+    function resume() {
+        const boxes = L.solids.filter(s => s.kind === 'box');
+        Checkpoint.saved.extra.forEach((used, i) => { if (used) boxes[i].used = true; });
+        PL.forEach((p, i) => {
+            p.x = p.safeX = L.check.x - p.w / 2 - i * 40;
+            p.y = p.safeY = GY - p.h;
+            p.inv = 90;
+        });
+        PL[0].followers = L.babies.filter(b => b.got);
+        cam.x = clamp(L.check.x - W * 0.4, 0, L.end - W);
+    }
+
     function init(level) {
         t = 0;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        L.check = { x: findCheck(), on: false };
         PL = [];
         Coop.each(Game.players, (pl, i) => PL.push(makePlayer(i)));
         P = PL[0];
@@ -365,7 +397,7 @@ MODES.walk = (() => {
             Game.collectStar(b.x + 20, b.y - 20);
             FX.burst(b.x + 20, b.y - 10, { count: 8, color: '#FFD400', speed: 3, angle: -Math.PI / 2, spread: 1.5, life: 25, shape: 'star', size: 6 });
         } else {
-            L.tacos.push({ x: b.x + 20, y: b.y - 30, got: false });
+            L.tacos.push({ x: b.x + 20, y: b.y - 30, got: false, box: b });
         }
     }
 
@@ -666,6 +698,11 @@ MODES.walk = (() => {
         updateWorld();
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
+        if (!L.check.on && Game.state === 'play' && PL.some(p => active(p) && p.state === 'play' && p.x + p.w / 2 >= L.check.x)) {
+            // remember which ⭐ boxes are used up (unless their taco is still waiting to be eaten)
+            const used = L.solids.filter(s => s.kind === 'box').map(b => b.used && !L.tacos.some(k => k.box === b && !k.got));
+            Checkpoint.reach(L, L.check.x, GY - 110, used);
+        }
         updateCamera();
     }
 
@@ -1226,6 +1263,7 @@ MODES.walk = (() => {
         L.plats.forEach(p => drawPlat(g, p));
         L.movers.forEach(m => drawMover(g, m));
         drawFlag(g);
+        Checkpoint.drawFlag(g, L.check.x - cam.x, GY - cam.y, L.check.on);
         L.flowers.forEach(f => drawFlower(g, f));
         L.fires.forEach(f => drawFire(g, f));
         for (const f of L.fireballs) {
@@ -1294,6 +1332,7 @@ MODES.walk = (() => {
         GY, music: 'walk', icon: '🌸',
         tip: '← → run   ·   SPACE jump   ·   Bop blobs, find 3 babies, reach the flag!',
         debug: () => ({ L, P, PL, cam }),
+        data: () => L, resume,
         init, update, draw, dying, progress, drawScenery
     };
 })();

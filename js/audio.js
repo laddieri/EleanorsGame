@@ -149,6 +149,11 @@ const Sound = (() => {
             mel: seq(`G5 . B5 D6 . B5 G5 .  A5 . C6 E6 . C6 A5 .  B5 D6 G6 . F#6 E6 D6 .  C6 B5 A5 F#5 G5 . . .`),
             bass: seq(`G2 . D3 . G2 . D3 .  A2 . E3 . A2 . E3 .  E2 . B2 . E2 . B2 .  D3 . A2 . G2 . D3 .`)
         },
+        house: {
+            bpm: 108, lead: 'triangle', mv: 0.09, bv: 0.11, drums: false, hold: 1.4,
+            mel: seq(`G5 . E5 . C5 . E5 .  F5 . A5 . G5 . . .  E5 . G5 . C6 . B5 A5  G5 . F5 E5 D5 . . .`),
+            bass: seq(`C3 . G3 . C3 . G3 .  F2 . C3 . C3 . G3 .  A2 . E3 . F2 . C3 .  G2 . D3 . G2 . B2 .`)
+        },
         space: {
             bpm: 96, lead: 'triangle', mv: 0.09, bv: 0.12, drums: false, hold: 1.8,
             mel: seq(`C5 . G5 . E5 . A5 .  G5 . . E5 . C5 . .  D6 . C6 . A5 . . G5  E5 . . G5 . A5 . .`),
