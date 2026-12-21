@@ -170,6 +170,28 @@ is a bit harder than the last.
 | 👵 Gramma B | **Love Bubble** – never falls! A bubble carries her back |
 | 💜 Aunt Jenni | **Zoom Dash** – press jump in the air to dash forward |
 
+### Powers work in every level!
+
+The card before each level tells you what your power does there. A few favorites:
+
+| Character | ⛷️ Ski | 🚲 Bike | 🏊 Swim | 🤸 Trampolines | 🚀 Space |
+|---|---|---|---|---|---|
+| 👑 Eleanor | jump twice | jump twice | dolphin leap | jump twice | star hop |
+| 🧢 William | fastest tuck | fastest pedaling | fastest kick | fastest flying | fastest jetpack |
+| 👩 Mom | float over trees | float down | longer dives | float down | sink gently |
+| 💪 Dad | smash trees | slam hurdles | giant splash | mega bounce | blast rocks |
+| 🐶 Mila | star magnet | star magnet | star magnet | star magnet | star magnet |
+| 🐘 Harry | crash through rocks | ride through hurdles | push noodles away | boing off kids | crumble small rocks |
+| 🐝 Bee | buzz up x3 | buzz up x3 | buzz over the water | buzz up x3 | hover |
+| 🐡 Ricky Fish | floaty jumps | floats down | extra long dives | floaty bounces | hardly sinks |
+| 🐸 Green Froggy | charged jump | charged jump | charged leap | charged bounce | rocket up |
+| 👴 Grampa Rob | giant hops + smash | highest hops + slam | leap + cannonball | highest bounces | blast rocks |
+| 👵 Gramma B | bubble shield | bubble shield | bubble shield | bubble shield | bubble shield |
+| 💜 Aunt Jenni | zoom | zoom | torpedo | zoom | zoom through rocks |
+
+Gramma B's bubble shield pops instead of her getting hurt, and grows back
+after 10 seconds.
+
 ## For young creators: how it's built
 
 Everything is plain **HTML**, **CSS** and **JavaScript** — no downloads, no
@@ -187,6 +209,7 @@ js/characters.js    the family! looks, speed, jump and powers
 js/hats.js          the hats from the shop
 js/coop.js          2-player helpers: rescue bubbles and P1/P2 labels
 js/checkpoint.js    the halfway flags
+js/powers.js        what everybody's power does in each kind of level
 js/levels.js        the list of all the levels
 js/house.js         the Axolotl House, its toys and the shop
 js/modes/gadgets.js things to ride in the meadows: bees, balloons, rainbows...

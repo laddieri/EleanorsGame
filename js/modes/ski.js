@@ -121,10 +121,36 @@ MODES.ski = (() => {
     }
 
     const base = () => 4.6 + lvl.d * 1.8;
-    const airHeight = () => (P.air > 0 ? Math.sin(Math.PI * (1 - P.air / P.airMax)) * Math.min(90, P.airMax * 1.2) : 0);
+    const airHeight = () => P.slam ? P.slamH : (P.air > 0 ? Math.sin(Math.PI * (1 - P.air / P.airMax)) * Math.min(90, P.airMax * 1.2) : 0);
+
+    // Start a fresh jump of n ticks from however high we are right now
+    function boostAir(n) {
+        const h = airHeight();
+        P.airMax = n;
+        P.air = Math.round(n * (1 - Math.asin(clamp(h / Math.min(90, n * 1.2), 0, 1)) / Math.PI));
+    }
+
+    // Powers can knock trees, rocks and snowmen right out of the way
+    function smash(o) {
+        o.hit = o.gone = true;
+        Sound.play('crash');
+        Game.addScore(50, o.x, o.y - 50);
+        FX.burst(o.x, o.y - 16, { count: 20, colors: o.kind === 'tree' ? [pal.pine, pal.pine2, '#FFFFFF'] : o.kind === 'rock' ? ['#7C8594', '#9EA7B5', '#FFFFFF'] : ['#FFFFFF', '#E8F4FF', '#FF7A00'], speed: 6, life: 32, shape: 'circle', size: 6, gravity: 0.15 });
+    }
+
+    // Dad and Grampa Rob slam down: everything close by goes flying!
+    function slamDown() {
+        P.slam = false; P.air = 0; P.spin = 0;
+        const R = Game.char.ability === 'pound' ? 190 : 150;
+        Powers.boom(P.x, P.y, ['#FFFFFF', '#DDEEFF', '#BFE0FF']);
+        for (const o of S.objs) if (o.kind !== 'ramp' && !o.hit && dist(o.x, o.y, P.x, P.y + 60) < R) smash(o);
+        if (S.ball && !S.ball.stopped) S.ball.y -= 120;
+        FX.text(P.x, P.y - 80, 'SMASH!', '#FFE14D', 28);
+    }
 
     function crash(o) {
         if (P.inv > 0 || P.crash > 0) return;
+        if (Powers.shield(P, P.x, P.y - 20)) { P.inv = 50; smash(o); return; }
         o.hit = true;
         P.crash = 55;
         P.speed = Math.min(P.speed, 1.5);
@@ -184,6 +210,7 @@ MODES.ski = (() => {
             }
             Coop.each(PL, (p, i) => {
                 if (!active(p) || Bl.y <= p.y - 30 || Math.abs(Bl.x - p.x) >= 55 || p.inv > 0) return;
+                if (Powers.shield(p, p.x, p.y - 20)) { Bl.y = p.y - 460; p.inv = 60; return; }
                 Sound.play('snow');
                 FX.text(p.x, p.y - 90, 'SPLAT! Snowball bump!', '#7FD4FF', 24);
                 FX.burst(p.x, p.y - 20, { count: 30, colors: ['#FFFFFF', '#DDEEFF'], speed: 6, life: 40, shape: 'circle', size: 7, gravity: 0.12 });
@@ -221,7 +248,7 @@ MODES.ski = (() => {
     function knockOut(p, i) {
         if (!Game.coop || !Game.players[i].out || Game.state !== 'play' || p.ko) return;
         Coop.bubble(p, p.x, p.y - 30, 'Rescue me!');
-        p.dead = false; p.crash = 0; p.spin = 0; p.air = 0;
+        p.dead = false; p.crash = 0; p.spin = 0; p.air = 0; p.slam = false; p.dashT = 0;
     }
 
     function updateOne(i) {
@@ -241,6 +268,12 @@ MODES.ski = (() => {
         }
 
         if (P.inv > 0) P.inv--;
+        Powers.tick(P);
+        const smashes = c.ability === 'pound' || c.ability === 'strong';
+        const fast = c.ability === 'speedy';
+        const long = c.ability === 'floaty' ? 1.5 : 1;       // Ricky Fish floats further
+        if (c.ability === 'megahop') Powers.charge(P, I.down && P.air <= 0 && P.crash <= 0);
+        P.floating = false;
         if (P.crash > 0) {
             P.crash--;
             P.speed *= 0.9;
@@ -248,27 +281,48 @@ MODES.ski = (() => {
         } else {
             const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
             if (dir) P.facing = dir;
-            P.vx += dir * (P.air > 0 ? 0.3 : 0.6);
+            P.vx += dir * (P.air > 0 ? 0.3 : fast ? 0.75 : 0.6);
             P.vx *= 0.9;
             P.vx = clamp(P.vx, -7.5, 7.5);
             if (P.air <= 0) {
-                const target = base() + (I.down ? 3.4 : 0) - Math.abs(P.vx) * 0.08;
-                P.speed = approach(P.speed, target, I.down ? 0.09 : 0.06);
+                const target = base() + (I.down ? (fast ? 5.2 : 3.4) : 0) - Math.abs(P.vx) * 0.08;
+                P.speed = approach(P.speed, target, I.down ? (fast ? 0.16 : 0.09) : 0.06);
             }
-            if (IP.jump) {
+            if (IP.jump && !P.slam) {
                 if (P.air <= 0) {
-                    P.air = P.airMax = 32;
-                    P.fromRamp = false; P.spinDone = false;
-                    Sound.play('jump');
-                } else if (!P.spinDone && P.air > 24) {
-                    P.spin = 0.001; P.spinDone = true;
-                    Sound.play('flip');
+                    P.air = P.airMax = Math.round((c.ability === 'strong' ? 48 : 32) * long + (P.charge || 0) * 0.9);
+                    P.fromRamp = false; P.spinDone = false; P.tricks = 0;
+                    Sound.play(P.charge > 15 ? 'boing' : 'jump');
+                    P.charge = 0;
+                } else {
+                    if (!P.spinDone && P.air > 24) {
+                        P.spin = 0.001; P.spinDone = true;
+                        Sound.play('flip');
+                    }
+                    // special tricks in the air
+                    const trick = c.ability === 'doublejump' && P.tricks < 1 ? 60 : c.ability === 'flutter' && P.tricks < 3 ? 44 : 0;
+                    if (trick && !P.slam) {
+                        P.tricks++; boostAir(trick);
+                        Sound.play(trick === 60 ? 'jump2' : 'flap');
+                        Powers.puff(P.x, P.y - airHeight() - 10);
+                    } else if (c.ability === 'dash' && P.tricks < 1) {
+                        P.tricks++; P.dashT = 30;
+                        Sound.play('dash'); FX.shake(3);
+                        Powers.puff(P.x, P.y - airHeight() - 10);
+                    }
                 }
+            }
+            if (smashes && IP.down && P.air > 0 && !P.slam) { P.slamH = airHeight(); P.air = 0; P.slam = true; Sound.play('dash'); }
+            if (P.dashT > 0) {
+                P.dashT--;
+                P.speed = Math.max(P.speed, base() + 6);
+                FX.burst(P.x, P.y - 20, { count: 2, color: '#E3B6FF', speed: 0.5, life: 16, shape: 'circle', size: 8, gravity: 0 });
             }
         }
 
         P.x = clamp(P.x + P.vx, 50, W - 50);
         P.y += P.speed;
+        if (P.slam && (P.slamH -= 13) <= 0) slamDown();
 
         if (P.spin > 0) {
             P.spin += TAU / 24;
@@ -279,15 +333,17 @@ MODES.ski = (() => {
                 FX.text(P.x, P.y - 95, 'SPIN!', '#FFFFFF', 26);
             }
         }
-        if (P.air > 0) {
+        // Mom's umbrella: hold jump on the way down to float
+        P.floating = c.ability === 'glide' && I.jump && P.air > 0 && P.air < P.airMax * 0.55;
+        if (P.air > 0 && !(P.floating && t % 3)) {
             P.air--;
             if (P.air === 0) { FX.burst(P.x, P.y, { count: 8, color: '#FFFFFF', speed: 2.5, life: 20, shape: 'circle', size: 5 }); Sound.play('land'); }
         }
 
-        if (P.air <= 0 && P.speed > 2) {
+        if (P.air <= 0 && !P.slam && P.speed > 2) {
             if (t % 3 === 0 && (Math.abs(P.vx) > 4 || I.down)) FX.burst(P.x - P.vx * 2, P.y + 4, { count: 1, color: 'rgba(255,255,255,0.9)', speed: 1, life: 18, shape: 'circle', size: 5, gravity: -0.05 });
         }
-        P.trail.push({ x: P.x, y: P.y, air: P.air > 0 });
+        P.trail.push({ x: P.x, y: P.y, air: P.air > 0 || P.slam });
         if (P.trail.length > 90) P.trail.shift();
 
         // ---- bumping into things ----
@@ -297,6 +353,7 @@ MODES.ski = (() => {
                 if (o.y < P.y - 60) continue;
                 if (o.y > P.y + 60) break;
                 const dx = Math.abs(o.x - P.x), dy = Math.abs(o.y - P.y);
+                if (o.kind !== 'ramp' && !o.hit && dx < 30 && dy < 16 && (P.dashT > 0 || c.ability === 'tough' && o.kind !== 'tree' && h < 18)) { smash(o); continue; }
                 if (o.kind === 'tree' && !o.hit && h < 30 && dx < 18 * o.s && dy < 12) crash(o);
                 else if (o.kind === 'rock' && !o.hit && h < 10 && dx < 22 && dy < 12) crash(o);
                 else if (o.kind === 'snowman' && !o.hit && h < 18 && dx < 22 && dy < 14) {
@@ -306,9 +363,9 @@ MODES.ski = (() => {
                     FX.burst(o.x, o.y - 20, { count: 26, colors: ['#FFFFFF', '#E8F4FF', '#FF7A00'], speed: 5, life: 40, shape: 'circle', size: 7, gravity: 0.15 });
                     Game.addScore(50, o.x, o.y - 50);
                     FX.text(o.x, o.y - 80, 'SPLAT!', '#FFFFFF', 22);
-                } else if (o.kind === 'ramp' && P.air <= 0 && dx < 38 && P.y > o.y - 12 && P.y < o.y + 14) {
-                    P.air = P.airMax = Math.round(55 + P.speed * 4);
-                    P.fromRamp = true; P.spinDone = false;
+                } else if (o.kind === 'ramp' && P.air <= 0 && !P.slam && dx < 38 && P.y > o.y - 12 && P.y < o.y + 14) {
+                    P.air = P.airMax = Math.round((55 + P.speed * 4) * long);
+                    P.fromRamp = true; P.spinDone = false; P.tricks = 0;
                     Sound.play('boing');
                     FX.text(P.x, P.y - 70, 'AIR!', '#FFE14D', 22);
                 }
@@ -365,6 +422,7 @@ MODES.ski = (() => {
     }
 
     function drawObj(g, o) {
+        if (o.gone) return;
         const x = o.x, y = o.y - camY;
         if (o.kind === 'tree') drawTree(g, x, y, o.s);
         else if (o.kind === 'rock') {
@@ -540,6 +598,8 @@ MODES.ski = (() => {
         g.save(); g.translate(8 * k, 4); g.rotate(lean); rrect(g, -3.5 * k, -24 * k, 7 * k, 50 * k, 3); g.fill(); g.restore();
         g.restore();
         drawChar(g, c, x, y - h + 4, { t: Game.t, facing: P.facing, rot: P.spin + lean * 0.6, scale: sc, air: h > 2 });
+        Powers.draw(g, P, x, y - h - c.h * 0.4, Math.max(c.w, c.h) * 0.8);
+        if (P.floating) Powers.umbrella(g, x, y - h - c.h + 6);
         // poles
         g.strokeStyle = '#555'; g.lineWidth = 2;
         g.beginPath();

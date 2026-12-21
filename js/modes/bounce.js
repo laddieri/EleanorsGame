@@ -129,19 +129,25 @@ MODES.bounce = (() => {
         tr.squish = 12;
         P.y = tr.y;
         P.lastT = tr;
+        P.tricks = 0; P.dashT = 0;
         if (P.flip) {
             P.flip = false; P.rot = 0;
             Game.addScore(150, P.x, P.y - 80, '#FFD400');
             FX.text(P.x, P.y - 115, 'FLIP!', '#FFFFFF', 24);
         }
         if (tr.kind === 'foam') {
+            P.slam = false; P.charge = 0;
             P.vy = -FOAM;
             Sound.play('land');
             FX.burst(P.x, P.y, { count: 14, colors: pal.pad, speed: 4, angle: -Math.PI / 2, spread: 2, life: 30, size: 8, gravity: 0.2 });
             return;
         }
-        const big = tr.kind === 'super' || I.jump;
-        P.vy = -(tr.kind === 'super' ? SUPER : big ? BIG : NORMAL);
+        const slam = P.slam, extra = Math.min(3.5, (P.charge || 0) * 0.14);
+        P.slam = false; P.charge = 0;
+        const big = tr.kind === 'super' || I.jump || slam || extra > 1;
+        P.vy = -(tr.kind === 'super' ? SUPER : big ? BIG : NORMAL) - (slam ? 3 : extra);
+        if (Game.char.ability === 'strong') P.vy *= 1.06;
+        if (slam || extra > 1) { Powers.boom(P.x, P.y); FX.text(P.x, P.y - 90, 'MEGA BOUNCE!', '#FFE14D', 26); }
         if (big) {
             P.flip = true;
             Sound.play('jump2');
@@ -152,6 +158,7 @@ MODES.bounce = (() => {
     }
 
     function hurtAndRespawn(msg) {
+        P.slam = false; P.dashT = 0; P.charge = 0;
         FX.text(P.x, P.y - 70, msg, '#FFFFFF', 26);
         if (Game.char.ability === 'bubble') {
             if (Game.coop && PL.some(o => o !== P && active(o))) { respawn(); return; }
@@ -193,7 +200,7 @@ MODES.bounce = (() => {
             // 2 players: out of hearts? Into a bubble to float back to your partner!
             if (Game.coop && Game.players[i].out && Game.state === 'play' && !P.ko) {
                 Coop.bubble(P, P.x, Math.min(P.y - 40, cam.y + H - 60), 'Rescue me!');
-                P.dead = false; P.state = 'play'; P.flip = false; P.rot = 0;
+                P.dead = false; P.state = 'play'; P.flip = false; P.rot = 0; P.slam = false; P.dashT = 0;
             }
         });
         P = PL[0];
@@ -261,13 +268,30 @@ MODES.bounce = (() => {
         if (P.state !== 'play') return;
 
         if (P.inv > 0) P.inv--;
+        Powers.tick(P);
         const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
         if (dir) P.facing = dir;
-        const maxV = 4.6 + (c.ability === 'speedy' || c.ability === 'magnet' ? 0.5 : 0);
-        P.vx = clamp(P.vx + dir * 0.45, -maxV, maxV);
+        const maxV = 4.6 + (c.ability === 'speedy' ? 1.6 : c.ability === 'magnet' ? 0.5 : 0);
+        P.vx = clamp(P.vx + dir * (c.ability === 'speedy' ? 0.6 : 0.45), -maxV, maxV);
         if (!dir) P.vx *= 0.96;
         const g = c.ability === 'floaty' ? 0.4 : G;
         P.vy = Math.min(P.vy + g + (I.down && P.vy > -2 ? 0.45 : 0), 14);
+        // special powers in the air (a quick TAP, so holding for a BIG bounce still works)
+        P.floating = c.ability === 'glide' && I.jump && P.vy > 0;
+        if (P.floating) P.vy = Math.min(P.vy, 2.6);
+        if (c.ability === 'megahop') Powers.charge(P, I.down);
+        if ((c.ability === 'pound' || c.ability === 'strong') && Input.pressed.down && !P.slam) { P.slam = true; Sound.play('dash'); }
+        if (P.slam) P.vy = 17;
+        if (Powers.tapped(P) && !P.slam) {
+            if (c.ability === 'doublejump' && P.tricks < 1) { P.tricks++; P.vy = -11; P.flip = true; Sound.play('jump2'); Powers.puff(P.x, P.y); }
+            else if (c.ability === 'flutter' && P.tricks < 3) { P.tricks++; P.vy = Math.min(P.vy, -7); Sound.play('flap'); Powers.puff(P.x, P.y); }
+            else if (c.ability === 'dash' && P.tricks < 1) { P.tricks++; P.dashT = 16; Sound.play('dash'); Powers.puff(P.x, P.y); }
+        }
+        if (P.dashT > 0) {
+            P.dashT--;
+            P.vx = P.facing * 11; P.vy = 0;
+            FX.burst(P.x, P.y - 20, { count: 2, color: '#E3B6FF', speed: 0.5, life: 16, shape: 'circle', size: 8, gravity: 0 });
+        }
         const prevY = P.y;
         P.x += P.vx;
         P.y += P.vy;
@@ -307,6 +331,13 @@ MODES.bounce = (() => {
                 const kp = kidPos(k);
                 if (dist(P.x, P.y - Game.char.h / 2, kp.x, kp.y - 18) < P.r * 0.8 + 14) {
                     k.oops = 50;
+                    const shield = Powers.shield(P, P.x, P.y - 30);
+                    if (shield || c.ability === 'tough' || P.dashT > 0 || P.slam) {
+                        // boing! nobody gets hurt
+                        P.inv = 40;
+                        if (!shield) { Sound.play('boing'); Game.addScore(50, kp.x, kp.y - 50, '#FFD400'); FX.text(kp.x, kp.y - 80, 'BOING!', '#FFFFFF', 22); }
+                        break;
+                    }
                     P.vx = (P.x < kp.x ? -1 : 1) * 5;
                     P.vy = Math.min(P.vy, -6);
                     P.inv = 90; P.flip = false; P.rot = 0;
@@ -527,6 +558,8 @@ MODES.bounce = (() => {
         const shiver = P.state === 'finish' && P.finT > 140 ? Math.sin(Game.t * 1.5) * 2 : 0;
         const squash = P.vy < -10 ? 1.15 : 1;
         drawChar(g, c, x + shiver, y, { t: Game.t, facing: P.facing, rot: P.rot, air: P.state !== 'finish', run: P.state === 'finish' && P.x < T.counterX - 60, sy: squash, sx: 1 / squash });
+        if (P.state === 'play') Powers.draw(g, P, x, y - c.h * 0.5, Math.max(c.w, c.h) * 0.75);
+        if (P.state === 'play' && P.floating) Powers.umbrella(g, x, y - c.h + 6);
         if (P.state === 'finish' && P.finT > 70) drawSlushy(g, x + 26 * P.facing, y - c.h * 0.35, 1.2);
         if (P.state === 'bubble') {
             g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3; g.fillStyle = 'rgba(190,230,255,0.3)';

@@ -378,6 +378,8 @@ MODES.walk = (() => {
 
     function hurt(fromX) {
         if (P.inv > 0 || P.state !== 'play') return;
+        // there are no pits in a boss fight, so Gramma B's bubble protects her from the king instead
+        if (L.boss && Powers.shield(P, P.x + P.w / 2, P.y + P.h / 2)) { P.inv = 90; return; }
         if (!Game.hurt()) {
             P.state = 'dead';
             P.vy = -10;
@@ -499,6 +501,7 @@ MODES.walk = (() => {
         const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
         if (dir && P.dashT <= 0) P.facing = dir;
         if (P.inv > 0) P.inv--;
+        Powers.tick(P);
 
         // carried by a moving cloud (or a bee, or an owl...)
         const ride = P.onMover;
@@ -1291,6 +1294,7 @@ MODES.walk = (() => {
             t: Game.t, facing: P.facing, run: running, air: !P.onGround,
             sx: P.sx, sy: P.sy, rot
         });
+        if (L.boss && c.ability === 'bubble') Powers.draw(g, P, cx, by - P.h / 2, Math.max(P.w, P.h) * 0.75);
         if (P.state === 'bubble') {
             g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3;
             g.fillStyle = 'rgba(190,230,255,0.3)';

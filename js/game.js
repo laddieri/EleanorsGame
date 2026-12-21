@@ -616,7 +616,7 @@ function drawIntro(g) {
     g.fillStyle = '#4A3A7A';
     g.font = `600 17px ${FONT}`;
     g.textAlign = 'center';
-    g.fillText(levelLook(lv).tip, W / 2, y + 14);
+    g.fillText(levelLook(lv).tip, W / 2, y + 14, 600);
     g.fillStyle = '#E0457B';
     g.font = `700 18px ${FONT}`;
     if (Game.coop) {
@@ -624,11 +624,11 @@ function drawIntro(g) {
         g.fillText(`${a.name} & ${b.name} — team up! Out of hearts? Float back in a bubble!`, W / 2, y + 44);
         g.font = `600 15px ${FONT}`;
         g.fillStyle = Coop.COLORS[0];
-        g.fillText(`P1 ${a.name}: A D move · W or SPACE jump · S ${a.power}`, W / 2, y + 66);
+        g.fillText(`P1 ${a.name} (A D S, W jumps): ${Powers.desc(a, lv.mode)}`, W / 2, y + 66, 600);
         g.fillStyle = Coop.COLORS[1];
-        g.fillText(`P2 ${b.name}: ← → move · ↑ jump · ↓ ${b.power}`, W / 2, y + 86);
+        g.fillText(`P2 ${b.name} (← → ↓, ↑ jumps): ${Powers.desc(b, lv.mode)}`, W / 2, y + 86, 600);
     } else {
-        g.fillText(`Playing as ${Game.char.name} — ${Game.char.power}: ${Game.char.powerDesc}`, W / 2, y + 44);
+        g.fillText(`${Game.char.emoji} ${Game.char.name}'s power: ${Powers.desc(Game.char, lv.mode)}`, W / 2, y + 44, 600);
     }
     drawBaby(g, W / 2 - 200, y + 96 + extra, Game.t, null, 0.7);
     g.fillStyle = '#6A4A9A';
