@@ -221,6 +221,7 @@ MODES.swim = (() => {
         }
 
         if (!Game.coop) { camY = P.y - PY; return; }
+        Coop.team(PL, { at: p => ({ x: p.x, y: p.y - 30 }), gap: (a, b) => dist(a.x, a.y, b.x, b.y) / 52, can: p => active(p) && p.stun <= 0 });
         // 2 players: keep the leader on screen; if you fall way behind, you bubble along
         const on2 = PL.filter(active);
         if (!on2.length) return;
@@ -339,7 +340,7 @@ MODES.swim = (() => {
         }
 
         // ---- collecting ----
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         const grab = (list, r, cb) => {
             for (const s of list) {
                 if (s.got) continue;

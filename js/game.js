@@ -47,7 +47,12 @@ const Game = {
         this.level = lv;
         this.mode = MODES[lv.mode];
         const picks = this.twoP ? this.picks : [this.picks[0]];
-        this.players = picks.map(c => ({ char: c, hearts: c.hearts, maxHearts: c.hearts, out: false, pulse: 0 }));
+        // going back to a checkpoint keeps what we counted for the silly awards
+        const old = fromCheck && this.tallies && this.tallies.length === picks.length ? this.tallies : null;
+        this.tallies = picks.map((c, i) => (old ? old[i] : Coop.newTally()));
+        if (!old) Coop.fives = 0;
+        Coop.start();
+        this.players = picks.map((c, i) => ({ char: c, hearts: c.hearts, maxHearts: c.hearts, out: false, pulse: 0, buddyT: 0, tally: this.tallies[i] }));
         Input.setSplit(this.players.length > 1);
         this.use(-1);
         this.stars = 0;
@@ -64,6 +69,7 @@ const Game = {
 
     collectStar(x, y) {
         this.stars++;
+        Coop.count(this.cur, 'stars');
         this.score += 10; this.levelScore += 10;
         this.pulse.stars = 12;
         Sound.play('star');
@@ -71,6 +77,7 @@ const Game = {
     },
 
     collectTaco(x, y) {
+        Coop.count(this.cur, 'tacos');
         this.hearts = Math.min(this.hearts + 1, this.maxHearts + 2);
         this.players[this.cur].pulse = 20;
         this.addScore(100);
@@ -81,6 +88,7 @@ const Game = {
 
     collectBaby(x, y) {
         this.babies++;
+        Coop.count(this.cur, 'babies');
         this.pulse.babies = 30;
         this.addScore(500);
         Sound.play('baby');
@@ -93,6 +101,7 @@ const Game = {
     hurt() {
         if (this.state !== 'play') return true;
         const pl = this.players[this.cur];
+        Coop.count(this.cur, 'ouches');
         pl.hearts--;
         pl.pulse = 20;
         Sound.play('hurt');
@@ -332,6 +341,7 @@ const UI = {
         this.el('cHouse').textContent = `🏠 +${Game.stars} ⭐ to spend` +
             (moved ? ` · ${moved} new ${moved === 1 ? 'baby' : 'babies'} moved in!` : '') +
             (newFriend ? ' · So did the Blob King! 👑' : '');
+        this.showAwards();
         const hints = [];
         if (pct < 0.7) hints.push('collect 70% of the stars');
         if (Game.babies < 3) hints.push('find all 3 baby axolotls');
@@ -340,6 +350,21 @@ const UI = {
             : `For ★★★: ${hints.join(' and ')}!`;
         this.el('btnNext').textContent = last || (lv.bonus && !this.nextLevel()) ? '🗺️ World Map' : 'Next Level ▶';
         this.show('complete');
+    },
+
+    // 2 players: a silly prize for each of you
+    showAwards() {
+        const box = this.el('cAwards');
+        box.style.display = Game.coop ? '' : 'none';
+        this.el('scr-complete').classList.toggle('coop', Game.coop);
+        if (!Game.coop) return;
+        const won = Awards.give(Game.players.map(p => p.tally));
+        const [a, b] = Game.players.map(p => p.tally);
+        const team = [[Coop.fives, '🙌', 'high five'], [a.bops + b.bops, '🦘', 'head bounce'], [a.rescues + b.rescues, '🫧', 'rescue']]
+            .filter(l => l[0]).map(([n, e, w]) => `${e} ${n} ${w}${n > 1 ? 's' : ''}`);
+        box.innerHTML = won.map((w, i) => `<div class="award p${i + 1}"><span class="aw-pic">${w.emoji}</span>` +
+            `<span class="aw-words"><small><span class="ptag p${i + 1}">P${i + 1}</span> ${Game.players[i].char.name}</small><b>${w.name}</b>${w.text}</span></div>`).join('') +
+            `<p class="aw-team">${team.length ? 'Team moves: ' + team.join(' · ') : 'Try a team move: bounce on your partner\'s head, or high five!'}</p>`;
     },
 
     // What "Next Level" leads to (null = back to the map)
@@ -620,7 +645,7 @@ function drawIntro(g) {
     g.font = `700 18px ${FONT}`;
     if (Game.coop) {
         const [a, b] = Game.players.map(p => p.char);
-        g.fillText(`${a.name} & ${b.name} — team up! Out of hearts? Float back in a bubble!`, W / 2, y + 44);
+        g.fillText(`Team up! ${Coop.tip(lv.mode)}`, W / 2, y + 44, 610);
         g.font = `600 15px ${FONT}`;
         g.fillStyle = Coop.COLORS[0];
         g.fillText(`P1 ${a.name} (A D S, W jumps): ${Powers.desc(a, lv.mode)}`, W / 2, y + 66, 600);

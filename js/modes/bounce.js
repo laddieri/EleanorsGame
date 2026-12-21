@@ -209,6 +209,7 @@ MODES.bounce = (() => {
             Checkpoint.reach(T, ck.tr.x + ck.tr.w / 2, ck.tr.y - 140);
         }
         if (!Game.coop) return;
+        Coop.team(PL, { at: p => ({ x: p.x, y: p.y - 40 }), gap: (a, b) => dist(a.x, a.y, b.x, b.y) / 58, can: p => active(p) && p.state === 'play' });
 
         // 2 players share one screen: keep the camera between them
         cam.x = cam0.x; cam.y = cam0.y;
@@ -308,6 +309,19 @@ MODES.bounce = (() => {
                 }
             }
         }
+        // boing off your partner's head!
+        const mate = Game.coop && P.vy > 0 && PL.find(o => o !== P && active(o) && o.state === 'play');
+        if (mate) {
+            const mc = Game.players[PL.indexOf(mate)].char, head = mate.y - mc.h;
+            if (Math.abs(P.x - mate.x) < (c.w + mc.w) * 0.42 && prevY <= head + 12 + Math.abs(mate.vy) && P.y >= head) {
+                const big = I.jump || P.slam;
+                P.y = head;
+                P.vy = -(big ? BIG + 1 : 11);
+                P.tricks = 0; P.dashT = 0; P.slam = false;
+                mate.vy = Math.max(mate.vy, 2);
+                Coop.headBounce(PL.indexOf(P), P.x, P.y, big);
+            }
+        }
         // the finish mat
         if (P.x >= T.finishX - 20 && P.y >= FLOOR) {
             P.y = FLOOR; P.vy = 0; P.vx = 0; P.rot = 0; P.flip = false;
@@ -352,7 +366,7 @@ MODES.bounce = (() => {
 
         // collecting
         const cy = P.y - Game.char.h / 2;
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         for (const s of T.stars) {
             if (s.got) continue;
             if (magnet && dist(s.x, s.y, P.x, cy) < 170) { s.x += (P.x - s.x) * 0.12; s.y += (cy - s.y) * 0.12; }

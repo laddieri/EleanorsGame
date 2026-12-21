@@ -47,6 +47,20 @@ and presses something first is Player 1. Reload the page to choose again.
   over if **both** players run out of hearts.
 - Either player can reach the finish to win the level for the team.
 
+**Team moves**
+
+- 🙌 **High five!** In the meadows and boss fights, stand side by side and press
+  ↓ (or S). Everywhere else ↓ is busy, so just touch your partner. For 7 seconds
+  stars fly to both of you, and in the meadows you run faster too. Then wait a
+  couple of seconds before the next one.
+- 🦘 **Head bounce!** Land on your partner's head and go boing. Hold jump to go
+  extra high and reach things you can't reach alone. (Meadows, bosses, trampolines.)
+- 🫧 **Rescue!** In a bubble, steer with your move and jump buttons. Touch your
+  partner to pop out. If you don't steer, the bubble floats back by itself.
+
+**Silly awards:** after every 2-player level, both players win a funny prize, like
+*Star Vacuum* or *Human Trampoline*. Invent your own in `js/awards.js`!
+
 ## The world map
 
 One long path runs through all three worlds, from sunny day to sunset to night.
@@ -218,7 +232,8 @@ js/input.js         keyboard, touch and gamepad
 js/art.js           stars, tacos, hearts, axolotls, clouds
 js/characters.js    the family! looks, speed, jump and powers
 js/hats.js          the hats from the shop
-js/coop.js          2-player helpers: rescue bubbles and P1/P2 labels
+js/coop.js          2-player helpers: high fives, rescue bubbles and P1/P2 labels
+js/awards.js        the silly awards after a 2-player level
 js/checkpoint.js    the halfway flags
 js/powers.js        what everybody's power does in each kind of level
 js/levels.js        the list of all the levels

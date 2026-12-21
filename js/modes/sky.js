@@ -280,6 +280,12 @@ MODES.sky = (() => {
             Checkpoint.reach(S, W / 2, H / 2 - 60);
         }
 
+        Coop.team(PL, {
+            at: p => project(p.x, p.y + 200, p.z) || { x: W / 2, y: H / 2 },
+            gap: (a, b) => Math.max(Math.abs(a.x - b.x) / 230, Math.abs(a.z - b.z) / 260, Math.abs(a.y - b.y) / 300),
+            can: p => active(p) && p.state === 'play' && !p.falling
+        });
+
         // 2 players: whoever is ahead can't run too far away from their partner
         if (Game.coop) {
             const on = PL.filter(p => active(p) && p.state === 'play');
@@ -302,7 +308,8 @@ MODES.sky = (() => {
 
     // Put a player into a rescue bubble that floats back to their partner
     function toBubble(p, msg) {
-        p.ko = { t: 0, x: p.x, y: p.y, z: p.z };
+        p.ko = { t: 0, x: p.x, y: p.y, z: p.z, steer: 0 };
+        Coop.count(Game.cur, 'bubbles');
         p.falling = false; p.dead = false; p.state = 'play';
         Sound.play('pop');
         const sp = project(p.x, p.y + 200, p.z);
@@ -320,17 +327,15 @@ MODES.sky = (() => {
             b.t++;
             const k = Math.min(1, b.t / 70), e = k * k * (3 - 2 * k);
             const tz = mate.z - 150, hw = halfAt(tz) * 0.7;
-            const tx = clamp(mate.x + (mate.x > 0 ? -300 : 300), -hw, hw), ty = groundAt(tz) + 320;
+            b.steer = clamp(b.steer + ((I.right ? 1 : 0) - (I.left ? 1 : 0)) * 14, -hw * 2, hw * 2);
+            const tx = clamp(mate.x + (mate.x > 0 ? -300 : 300) + b.steer, -hw * 0.6, hw * 0.6), ty = groundAt(tz) + 320;
             P.x = lerp(b.x, tx, e); P.z = lerp(b.z, tz, e); P.y = lerp(b.y, ty, e) + Math.sin(b.t * 0.2) * 20;
-            if (b.t > 80 && onPath(P.z, P.x)) {
+            // steer to your partner to pop out early
+            const touch = b.t > 40 && Math.abs(P.x - mate.x) < 170 && Math.abs(P.z - mate.z) < 300;
+            if ((touch || b.t > 80) && onPath(P.z, P.x)) {
                 P.ko = null;
-                Game.revive(i);
-                Sound.play('pop');
-                const sp = project(P.x, P.y, P.z);
-                if (sp) {
-                    FX.burst(sp.x, sp.y, { count: 16, colors: ['#BFE9FF', '#FFFFFF', '#FFB6E1'], speed: 3, life: 24, shape: 'circle', size: 5 });
-                    FX.text(sp.x, sp.y - 40, 'Back in!', '#FFFFFF', 22);
-                }
+                const sp = project(P.x, P.y, P.z) || { x: W / 2, y: H / 2 };
+                Coop.popped(i, sp.x, sp.y);
                 P.vy = 0; P.ground = false; P.falling = false; P.speed = mate.speed; P.inv = 90;
             }
             return;
@@ -551,7 +556,7 @@ MODES.sky = (() => {
 
     function collect(prevZ, c) {
         const my = P.y + Game.char.h * CHAR_U * 0.5;
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         for (const s of S.stars) {
             if (s.got) continue;
             if (magnet && Math.abs(s.z - P.z) < 1400 && s.z > P.z - 100) {
