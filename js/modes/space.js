@@ -120,8 +120,27 @@ MODES.space = (() => {
         });
     }
 
+    // Some powers turn asteroids into dust
+    function crumble(o, y) {
+        o.gone = true;
+        Sound.play('crash');
+        Game.addScore(50, o.x, y - 30);
+        FX.burst(o.x, y, { count: 18, colors: [o.color || '#9FF3FF', '#FFFFFF', '#C8BCA8'], speed: 5, life: 30, size: 7, gravity: 0 });
+    }
+    const rockY = (o) => o.y + Math.sin(t * 0.02 + o.phase) * o.bob;
+
+    // Dad and Grampa Rob clear out everything close by
+    function blast(R) {
+        const X = camX + P.sx + 40;
+        Powers.boom(X, P.y);
+        FX.text(X, P.y - 70, 'BLAST!', '#FFE14D', 28);
+        for (const o of S.rocks) if (!o.gone && dist(o.x, rockY(o), X, P.y) < R + o.r) crumble(o, rockY(o));
+        for (const cm of S.comets) if (cm.active && !cm.gone && !(cm.warn > 0) && dist(cm.x, cm.y, X, P.y) < R + 16) crumble(cm, cm.y);
+    }
+
     function hit(fromY) {
         if (P.inv > 0) return;
+        if (Powers.shield(P, camX + P.sx, P.y)) { P.inv = 60; return; }
         P.inv = 100;
         P.vy = P.y < fromY ? -5 : 5;
         P.combo = 0;
@@ -154,7 +173,7 @@ MODES.space = (() => {
         const on = PL.filter(active);
         for (const cm of S.comets) {
             if (!cm.active && cm.spawnX - camX < W + 500) { cm.active = true; cm.x = camX + W + 500; cm.warn = 70; cm.aim = on.length ? on[Math.floor(Math.random() * on.length)] : P; Sound.play('boost'); }
-            if (!cm.active) continue;
+            if (!cm.active || cm.gone) continue;
             if (cm.warn > 0) { cm.warn--; cm.x = camX + W + 500; cm.y += (cm.aim.y - cm.y) * 0.02; continue; }
             cm.x += cm.vx;
             if (t % 2 === 0) FX.burst(cm.x + 14, cm.y, { count: 1, colors: ['#9FF3FF', '#FFFFFF', '#6FB7FF'], speed: 1, life: 26, gravity: 0, shape: 'circle', size: 7, vx: 1 });
@@ -165,7 +184,7 @@ MODES.space = (() => {
             // 2 players: out of hearts? Into a bubble to float back to your partner!
             if (Game.coop && Game.players[i].out && Game.state === 'play' && !P.ko) {
                 Coop.bubble(P, camX + P.sx, P.y, 'Rescue me!');
-                P.dead = false; P.thrust = false;
+                P.dead = false; P.thrust = false; P.zoom = 0;
             }
         });
         P = PL[0];
@@ -191,17 +210,37 @@ MODES.space = (() => {
         }
         if (P.inv > 0) P.inv--;
 
+        Powers.tick(P);
+        if (P.zoom > 0) P.zoom--;
+        const twice = Powers.tappedTwice(P) && !(P.restT > 0);
+        if (c.ability === 'megahop') Powers.charge(P, I.down);
         P.thrust = I.jump || I.up;
-        if (P.thrust) P.vy -= 0.45;
-        if (I.down) P.vy += 0.4;
-        P.vy += c.ability === 'floaty' ? 0.1 : 0.16;
+        if (Input.pressed.jump && c.ability === 'megahop' && P.charge > 15) {
+            P.vy = -6 - P.charge * 0.1; P.zoom = 34; P.charge = 0;
+            Sound.play('boing'); Powers.puff(camX + P.sx, P.y);
+        }
+        if (twice && c.ability === 'doublejump') { P.vy = -7.5; P.zoom = 40; Powers.rest(P, 150); Sound.play('jump2'); Powers.puff(camX + P.sx, P.y); FX.text(camX + P.sx, P.y - 60, 'STAR HOP!', '#FF8FD0', 24); }
+        if (twice && c.ability === 'dash') { P.zoom = 34; Powers.rest(P, 150); Sound.play('dash'); FX.text(camX + P.sx, P.y - 60, 'ZOOM!', '#E3B6FF', 24); }
+        if (twice && c.ability === 'pound') { Powers.rest(P, 180); blast(190); }
+        if (twice && c.ability === 'strong') { Powers.rest(P, 180); blast(150); }
+        const idle = !P.thrust && !I.down;
+        if (P.thrust) P.vy -= c.ability === 'strong' ? 0.62 : c.ability === 'speedy' ? 0.55 : 0.45;
+        if (I.down) P.vy += c.ability === 'speedy' ? 0.55 : 0.4;
+        P.vy += c.ability === 'floaty' ? 0.03 : 0.16;
+        if (idle && c.ability === 'flutter') P.vy = (P.vy - 0.16) * 0.88;      // Bee hovers
+        P.floating = idle && c.ability === 'glide' && P.vy > 0;
+        if (P.floating) P.vy = Math.min(P.vy, 1.3);                           // Mom's umbrella
         P.vy *= 0.97;
-        P.vy = clamp(P.vy, -7, 7);
+        if (!(P.zoom > 0)) P.vy = clamp(P.vy, -7, 7);
+        if (P.zoom > 0) {
+            if (c.ability === 'dash') { P.sx += 7; P.vy *= 0.7; }
+            FX.burst(camX + P.sx - 10, P.y, { count: 2, colors: c.ability === 'dash' ? ['#E3B6FF', '#FFFFFF'] : c.ability === 'megahop' ? ['#8BFF8B', '#FFFFFF'] : ['#FF8FD0', '#FFE45C'], speed: 1.5, life: 24, shape: 'star', size: 6, gravity: 0 });
+        }
         P.y += P.vy;
         if (P.y < 30) { P.y = 30; P.vy = Math.abs(P.vy) * 0.3; }
         if (P.y > H - 30) { P.y = H - 30; P.vy = -Math.abs(P.vy) * 0.4; }
         const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
-        P.sx = clamp(P.sx + dir * 3.5, 70, 560);
+        P.sx = clamp(P.sx + dir * (c.ability === 'speedy' ? 6.5 : 3.5), 70, P.zoom > 0 && c.ability === 'dash' ? 640 : Math.max(560, P.sx - 3));
         P.tilt = lerp(P.tilt, P.vy * 0.06 + dir * 0.15, 0.2);
 
         if (P.thrust && t % 2 === 0) {
@@ -210,13 +249,15 @@ MODES.space = (() => {
 
         const X = px();
         for (const o of S.rocks) {
-            if (o.x < camX - 100 || o.x > camX + W + 100) continue;
-            const oy = o.y + Math.sin(t * 0.02 + o.phase) * o.bob;
-            if (dist(X, P.y, o.x, oy) < o.r * 0.85 + P.r) hit(oy);
+            if (o.gone || o.x < camX - 100 || o.x > camX + W + 100) continue;
+            const oy = rockY(o);
+            if (dist(X, P.y, o.x, oy) < o.r * 0.85 + P.r) {
+                if (P.zoom > 0 || (c.ability === 'tough' && o.r < 32)) crumble(o, oy); else hit(oy);
+            }
         }
         for (const cm of S.comets) {
-            if (!cm.active || cm.warn > 0) continue;
-            if (dist(X, P.y, cm.x, cm.y) < 16 + P.r) hit(cm.y);
+            if (!cm.active || cm.gone || cm.warn > 0) continue;
+            if (dist(X, P.y, cm.x, cm.y) < 16 + P.r) { if (P.zoom > 0) crumble(cm, cm.y); else hit(cm.y); }
         }
         while (P.ri < S.rings.length && X >= S.rings[P.ri].x) {
             const rg = S.rings[P.ri++];
@@ -316,6 +357,10 @@ MODES.space = (() => {
         g.beginPath(); g.arc(x, y - c.h * 0.15, Math.max(c.w, c.h) * 0.62, 0, TAU); g.fill(); g.stroke();
         g.fillStyle = 'rgba(255,255,255,0.5)';
         g.beginPath(); g.ellipse(x - c.w * 0.25, y - c.h * 0.45, 6, 4, -0.6, 0, TAU); g.fill();
+        const hr = Math.max(c.w, c.h) * 0.62;
+        if (P.zoom > 0) { g.fillStyle = 'rgba(255,240,160,0.25)'; g.beginPath(); g.arc(x, y - c.h * 0.15, hr + 12, 0, TAU); g.fill(); }
+        Powers.draw(g, P, x, y - c.h * 0.15, hr + 9);
+        if (P.floating) Powers.umbrella(g, x, y - c.h * 0.15 - hr + 4);
     }
 
     function draw(g) {
@@ -375,11 +420,11 @@ MODES.space = (() => {
         for (const b of S.babies) if (!b.got) drawBaby(g, b.x - camX, b.y + 15, Game.t, 'helmet');
         for (const o of S.rocks) {
             const x = o.x - camX;
-            if (x < -80 || x > W + 80) continue;
-            drawRock(g, o, x, o.y + Math.sin(t * 0.02 + o.phase) * o.bob);
+            if (o.gone || x < -80 || x > W + 80) continue;
+            drawRock(g, o, x, rockY(o));
         }
         for (const cm of S.comets) {
-            if (!cm.active) continue;
+            if (!cm.active || cm.gone) continue;
             if (cm.warn > 0) {
                 g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.5);
                 g.fillStyle = '#FF3B3B';

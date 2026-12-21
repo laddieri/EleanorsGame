@@ -253,7 +253,8 @@ const BlobKing = (() => {
             if (K.friend && P.vy > 0 && Math.abs(cx - K.x) < HALF + 6 && feet > K.y - 88 && feet < K.y - 40) { P.vy = -14; P.onGround = false; P.cut = false; P.pounding = false; Sound.play('boing'); }
             return;
         }
-        for (const w of L.waves) if (Math.abs(cx - w.x) < P.w / 2 + 6 && feet > GY - 20) hurt(w.x);
+        // shockwaves roll right past Harry's big feet
+        if (Game.char.ability !== 'tough') for (const w of L.waves) if (Math.abs(cx - w.x) < P.w / 2 + 6 && feet > GY - 20) hurt(w.x);
 
         const dizzy = K.state === 'dizzy';
         const tall = dizzy ? 66 : 84;

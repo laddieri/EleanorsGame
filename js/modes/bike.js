@@ -185,7 +185,16 @@ MODES.bike = (() => {
         return { stars: total };
     }
 
+    // Knock a hurdle over without falling off
+    function flatten(br) {
+        br.hit = true; br.vy = -8;
+        Sound.play('crash');
+        Game.addScore(50, br.x, BASE - 70);
+        FX.burst(br.x, BASE - 20, { count: 14, colors: ['#E53935', '#FFFFFF', '#FFD400'], speed: 5, life: 28, size: 6 });
+    }
+
     function wipeout() {
+        if (Powers.shield(P, P.x, P.y - 40)) { P.inv = 60; return; }
         P.crash = 45;
         P.vx = 2.5;
         Sound.play('crash');
@@ -244,7 +253,7 @@ MODES.bike = (() => {
     function knockOut(i) {
         if (!Game.coop || !Game.players[i].out || Game.state !== 'play' || P.ko) return;
         Coop.bubble(P, P.x, Math.min(P.y - 40, camY + H - 60), 'Rescue me!');
-        P.dead = false; P.crash = 0; P.bubble = 0;
+        P.dead = false; P.crash = 0; P.bubble = 0; P.slam = false; P.dashT = 0;
     }
 
     function updateOne(i) {
@@ -283,23 +292,29 @@ MODES.bike = (() => {
         }
 
         if (P.inv > 0) P.inv--;
+        Powers.tick(P);
+        if (c.ability === 'megahop') Powers.charge(P, I.down && P.ground && P.crash <= 0);
+        // Mega Hop and Mighty Leap jump higher than everybody else
+        const mega = c.ability === 'strong' ? 1.25 : 1 + (P.charge || 0) / 50 * 0.6;
         if (P.boost > 0) P.boost--;
         if (IP.jump) P.jumpBuf = 8; else if (P.jumpBuf > 0) P.jumpBuf--;
 
-        let target = base() + (I.right ? 2.6 : 0) - (I.left ? 1.8 : 0) + (P.boost > 0 ? 4 : 0);
+        let target = base() + (I.right ? (c.ability === 'speedy' ? 4.4 : 2.6) : 0) - (I.left ? 1.8 : 0) + (P.boost > 0 ? 4 : 0);
         target = Math.max(target, base() * 0.7);
         if (P.crash > 0) { P.crash--; target = 2.5; if (P.crash === 0) P.inv = 60; }
 
         if (P.ground) {
-            P.vx = approach(P.vx, target, P.boost > 0 ? 0.3 : 0.1);
+            P.vx = approach(P.vx, target, P.boost > 0 ? 0.3 : c.ability === 'speedy' ? 0.16 : 0.1);
+            P.tricks = 0; P.dashT = 0; P.slam = false; P.floating = false;
             const gy = groundY(P.x);
             const slope = slopeAt(P.x);
             const vyG = slope * P.vx;
             if (P.jumpBuf > 0 && P.crash <= 0) {
-                P.vy = vyG - 9.5;
+                P.vy = vyG - 9.5 * mega;
                 P.ground = false;
                 P.jumpBuf = 0;
                 P.lipT = 0;
+                P.charge = 0;
                 Sound.play('jump');
                 FX.dust(P.x, P.y, 5);
             } else {
@@ -311,7 +326,7 @@ MODES.bike = (() => {
                     if (s && s.type === 'ramp') {
                         P.vy -= s.kick;
                         P.lipT = 10;
-                        if (P.jumpBuf > 0) { P.vy -= 6.5; P.lipT = 0; P.jumpBuf = 0; bigAir(); }
+                        if (P.jumpBuf > 0) { P.vy -= 6.5 * mega; P.lipT = 0; P.jumpBuf = 0; P.charge = 0; bigAir(); }
                     }
                     P.ground = false;
                 } else {
@@ -337,14 +352,34 @@ MODES.bike = (() => {
         if (!P.ground) {
             if (P.lipT > 0) {
                 P.lipT--;
-                if (P.jumpBuf > 0) { P.vy -= 6.5; P.lipT = 0; P.jumpBuf = 0; bigAir(); }
+                if (P.jumpBuf > 0) { P.vy -= 6.5 * mega; P.lipT = 0; P.jumpBuf = 0; P.charge = 0; bigAir(); }
             }
-            P.vy += GRAV;
+            // special tricks in the air (right above the road, jump gets you ready to hop again instead)
+            const below = groundY(P.x);
+            const nearRoad = below !== null && P.vy > 0 && below - P.y < 50;
+            if (P.jumpBuf === 8 && P.lipT <= 0 && !nearRoad && !P.slam && P.crash <= 0) {
+                const had = P.tricks;
+                if (c.ability === 'doublejump' && P.tricks < 1) { P.tricks++; P.vy = -9; P.jumpBuf = 0; Sound.play('jump2'); Powers.puff(P.x, P.y); }
+                else if (c.ability === 'flutter' && P.tricks < 3) { P.tricks++; P.vy = Math.min(P.vy, -5.5); P.jumpBuf = 0; Sound.play('flap'); Powers.puff(P.x, P.y); }
+                else if (c.ability === 'dash' && P.tricks < 1) { P.tricks++; P.dashT = 22; P.dashVx = P.vx; P.jumpBuf = 0; Sound.play('dash'); Powers.puff(P.x, P.y); }
+                // every trick also helps to get the bike the right way up again
+                if (P.tricks > had) { P.rot = wrapAngle(P.rot) * 0.3; P.rotV = 0; }
+            }
+            if ((c.ability === 'pound' || c.ability === 'strong') && IP.down && !P.slam && P.crash <= 0) { P.slam = true; Sound.play('dash'); }
+            P.floating = c.ability === 'glide' && I.jump && P.vy > 0;
+            P.vy += c.ability === 'floaty' && P.vy > 0 && !I.down ? GRAV * 0.5 : GRAV;
+            if (P.floating) P.vy = Math.min(P.vy, 2);
+            if (P.slam) { P.vy = Math.max(P.vy, 15); P.rotV = 0; P.rot *= 0.7; }
+            if (P.dashT > 0) {
+                P.dashT--;
+                P.vy = 0; P.vx = P.dashT ? base() + 7 : P.dashVx;
+                FX.burst(P.x, P.y - 30, { count: 2, color: '#E3B6FF', speed: 0.5, life: 16, shape: 'circle', size: 8, gravity: 0 });
+            }
             P.x += P.vx;
             P.y += P.vy;
             P.airT++;
             const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
-            if (dir && P.crash <= 0) P.rotV += dir * 0.012;
+            if (dir && P.crash <= 0 && !P.slam) P.rotV += dir * 0.012;
             else {
                 P.rotV *= 0.85;
                 const want = clamp(Math.atan2(P.vy, P.vx) * 0.6, -0.6, 0.6);
@@ -382,11 +417,18 @@ MODES.bike = (() => {
     function land(gy) {
         const slope = slopeAt(P.x);
         const gA = Math.atan(slope);
-        const diff = Math.abs(wrapAngle(P.rot - gA));
+        const diff = P.slam ? 0 : Math.abs(wrapAngle(P.rot - gA));
         const flips = Math.floor(Math.abs(P.spinAcc) / (TAU - 0.9));
         P.y = gy;
         P.ground = true;
         P.vy = 0;
+        if (P.dashT > 0) { P.dashT = 0; P.vx = P.dashVx; }
+        if (P.slam) {
+            P.slam = false; P.rot = gA;
+            Powers.boom(P.x, P.y);
+            FX.text(P.x, P.y - 110, 'SLAM!', '#FFE14D', 28);
+            for (const br of B.barriers) if (!br.hit && br.x > P.x - 60 && br.x < P.x + 420) flatten(br);
+        }
         if (diff < 1.05 && P.crash <= 0) {
             FX.dust(P.x, P.y, 8);
             Sound.play('land');
@@ -413,7 +455,7 @@ MODES.bike = (() => {
     function fallInRiver(c) {
         Sound.play('splash');
         FX.burst(P.x, BASE + 60, { count: 25, colors: ['#9FDBFF', '#FFFFFF'], speed: 6, angle: -Math.PI / 2, spread: 1.4, life: 35, shape: 'circle', size: 6 });
-        P.rot = 0; P.rotV = 0; P.spinAcc = 0; P.airT = 0;
+        P.rot = 0; P.rotV = 0; P.spinAcc = 0; P.airT = 0; P.slam = false; P.dashT = 0; P.floating = false;
         // 2 players: float back to your partner instead of back in time
         const mate = Game.coop && PL.find(o => o !== P && active(o));
         const toMate = () => Coop.bubble(P, P.x, camY + H - 60);
@@ -443,6 +485,7 @@ MODES.bike = (() => {
         for (const b of B.babies) if (!b.got && Math.abs(b.x - px) < 44 && Math.abs(b.y - py) < 50) { b.got = true; P.followers.push(b); Game.collectBaby(b.x, b.y - 20); }
         for (const br of B.barriers) {
             if (br.hit) continue;
+            if (Math.abs(br.x - P.x) < 18 && P.y > BASE - 26 && (c.ability === 'tough' || P.dashT > 0)) { flatten(br); continue; }
             if (Math.abs(br.x - P.x) < 18 && P.y > BASE - 26 && P.inv <= 0 && P.crash <= 0) {
                 br.hit = true; br.vy = -8;
                 wipeout();
@@ -649,6 +692,8 @@ MODES.bike = (() => {
         g.lineCap = 'butt';
         drawChar(g, c, -2, -30, { t: Game.t, facing: 1, run: P.ground && P.vx > 0.5, air: !P.ground, scale: 0.8 });
         g.restore();
+        if (P.bubble <= 0) Powers.draw(g, P, P.x - camX, P.y - camY - 40, 46);
+        if (P.floating) Powers.umbrella(g, P.x - camX, P.y - camY - 30 - c.h * 0.8 + 6);
         if (P.bubble > 0) {
             g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 3; g.fillStyle = 'rgba(190,230,255,0.3)';
             g.beginPath(); g.arc(P.x - camX, P.y - camY - 30, 50, 0, TAU); g.fill(); g.stroke();

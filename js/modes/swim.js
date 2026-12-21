@@ -102,8 +102,31 @@ MODES.swim = (() => {
 
     const diveLen = () => (Game.char.ability === 'floaty' ? DIVE * 2 : DIVE); // Ricky Fish is a natural!
 
+    // Jump right out of the water for n ticks (over everybody's heads!)
+    function leap(n) {
+        P.dive = 0; P.cool = DIVE_COOL;
+        P.leap = P.leapMax = n;
+        Sound.play('jump2');
+        FX.burst(P.x, P.y - 10, { count: 18, colors: ['#FFFFFF', '#BDEBFF'], speed: 5, angle: -Math.PI / 2, spread: 2, life: 28, shape: 'circle', size: 6, gravity: 0.15 });
+    }
+    const leapHeight = () => (P.leap > 0 ? Math.sin(Math.PI * (1 - P.leap / P.leapMax)) * Math.min(80, 14 + P.leapMax) : 0);
+
+    // A giant splash that washes everybody nearby gently out of the way
+    function bigSplash(R) {
+        Sound.play('splash');
+        Powers.boom(P.x, P.y, ['#FFFFFF', '#BDEBFF', '#7FD4FF']);
+        FX.text(P.x, P.y - 90, 'SPLASH!', '#FFFFFF', 30);
+        for (const o of S.obs) {
+            if (o.wash || dist(o.x, o.y, P.x, P.y + 90) > R) continue;
+            o.wash = 1; o.washV = o.x < P.x ? -7 : 7;
+            if (o.kind !== 'noodle' && o.kind !== 'ball') { o.quip = 'Wheee!'; o.show = 90; }
+            Game.addScore(25, o.x, o.y - 40, '#BDEBFF');
+        }
+    }
+
     function bump(o, msg) {
         if (P.inv > 0 || P.stun > 0 || P.dead) return;
+        if (Powers.shield(P, P.x, P.y - 20)) { P.inv = 70; return; }
         P.stun = 40;
         P.speed = 0.5;
         P.vx = P.x < o.x ? -3 : 3;
@@ -141,6 +164,15 @@ MODES.swim = (() => {
             if (o.y < back.y - 700) continue;
             if (o.y > lead.y + 700) break;
             if (o.hit > 0) o.hit--;
+            if (o.wash) {
+                // riding a big splash out of the way
+                o.washV *= 0.93;
+                const nx = clamp(o.x + o.washV, POOL_L + 30, POOL_R - 30);
+                if (o.kind === 'kid') o.home += nx - o.x;
+                o.x = nx;
+                if (o.show > 0) o.show--;
+                continue;
+            }
             if (o.kind === 'swimmer') {
                 o.x += o.vx;
                 if (o.x < POOL_L + 24 || o.x > POOL_R - 24) o.vx = -o.vx;
@@ -170,7 +202,7 @@ MODES.swim = (() => {
                     FX.text(cb.x, cb.y - 70, 'CANNONBALL!', '#FFFFFF', 24);
                     Coop.each(PL, (p, i) => {
                         P = p;
-                        if (active(p) && p.dive <= 0 && dist(p.x, p.y, cb.x, cb.y) < 70) { bump(cb, 'Whoa, big splash!'); knockOut(i); }
+                        if (active(p) && p.dive <= 0 && !(p.leap > 0) && dist(p.x, p.y, cb.x, cb.y) < 70) { bump(cb, 'Whoa, big splash!'); knockOut(i); }
                     });
                     P = PL[0];
                 }
@@ -202,7 +234,7 @@ MODES.swim = (() => {
     function knockOut(i) {
         if (!Game.coop || !Game.players[i].out || Game.state !== 'play' || P.ko) return;
         Coop.bubble(P, P.x, P.y - 30, 'Rescue me!');
-        P.dead = false; P.stun = 0; P.dive = 0;
+        P.dead = false; P.stun = 0; P.dive = 0; P.leap = 0; P.dashT = 0;
     }
 
     function updateOne(i) {
@@ -223,6 +255,9 @@ MODES.swim = (() => {
         if (P.dead) return;
 
         if (P.inv > 0) P.inv--;
+        Powers.tick(P);
+        const fast = c.ability === 'speedy';
+        if (P.dashT > 0) P.dashT--;
         if (P.cool > 0) P.cool--;
         if (P.stun > 0) {
             P.stun--;
@@ -231,20 +266,36 @@ MODES.swim = (() => {
         } else {
             const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
             if (dir) P.facing = dir;
-            P.vx = clamp((P.vx + dir * 0.5) * 0.88, -5.5, 5.5);
-            const target = base() + (I.down ? 2.4 : 0) + (P.dive > 0 ? 0.6 : 0);
-            P.speed = approach(P.speed, target, 0.06);
-            if (IP.jump && P.dive <= 0 && P.cool <= 0) {
+            P.vx = clamp((P.vx + dir * (fast ? 0.65 : 0.5)) * 0.88, -5.5, 5.5);
+            const target = base() + (I.down ? (fast ? 4 : 2.4) : 0) + (P.dive > 0 ? 0.6 : 0) + (P.leap > 0 ? 1.5 : 0) + (P.dashT > 0 ? 6 : 0);
+            P.speed = approach(P.speed, target, P.dashT > 0 || P.leap > 0 ? 0.6 : P.speed > target + 1 ? 0.2 : fast ? 0.12 : 0.06);
+            const under = P.dive > 0, up = P.leap > 0;
+            const charged = c.ability === 'megahop' && P.charge > 15;
+            if (IP.jump && c.ability === 'flutter' && (under || up) && P.tricks < 3) { P.tricks++; leap(30); Sound.play('flap'); Powers.puff(P.x, P.y - 30); }
+            else if (IP.jump && under && c.ability === 'doublejump') { leap(46); FX.text(P.x, P.y - 90, 'DOLPHIN LEAP!', '#FF8FD0', 24); Powers.puff(P.x, P.y - 20); }
+            else if (IP.jump && under && c.ability === 'strong') { leap(40); P.cannon = true; }
+            else if (IP.jump && under && c.ability === 'pound') { P.dive = 0; P.cool = DIVE_COOL; bigSplash(230); }
+            else if (IP.jump && under && c.ability === 'dash' && P.tricks < 3) { P.tricks = 3; P.dashT = 34; P.dive = Math.max(P.dive, 36); Sound.play('dash'); FX.text(P.x, P.y - 80, 'TORPEDO!', '#E3B6FF', 24); }
+            else if (IP.jump && charged && !under && !up) { leap(Math.round(24 + P.charge * 0.8)); P.charge = 0; }
+            else if (IP.jump && !under && !up && P.cool <= 0) {
+                P.tricks = 0; P.glide = c.ability === 'glide' ? 70 : 0;
                 P.dive = diveLen();
                 Sound.play('pop');
                 FX.burst(P.x, P.y - 10, { count: 12, colors: ['#FFFFFF', '#BDEBFF'], speed: 3, angle: -Math.PI / 2, spread: 2, life: 22, shape: 'circle', size: 5 });
             }
         }
+        if (c.ability === 'megahop') Powers.charge(P, I.down && P.dive <= 0 && !(P.leap > 0) && P.stun <= 0);
+        if (P.leap > 0 && --P.leap === 0) {
+            Sound.play('splash');
+            FX.burst(P.x, P.y - 10, { count: 16, colors: ['#FFFFFF', '#BDEBFF'], speed: 4, life: 26, shape: 'circle', size: 6 });
+            if (P.cannon) { P.cannon = false; bigSplash(180); }
+        }
         if (P.dive > 0) {
-            P.dive--;
+            if (I.jump && P.glide > 0 && P.dive < 30) P.glide--;      // Mom glides on and on
+            else P.dive--;
             if (t % 5 === 0) FX.burst(P.x + (Math.random() - 0.5) * 16, P.y - 10, { count: 1, color: 'rgba(255,255,255,0.8)', speed: 0.6, angle: -Math.PI / 2, spread: 1, life: 30, shape: 'circle', size: 4, gravity: -0.03 });
             if (P.dive === 0) {
-                P.cool = DIVE_COOL;
+                P.cool = c.ability === 'floaty' ? 6 : DIVE_COOL;
                 Sound.play('splash');
                 FX.burst(P.x, P.y - 10, { count: 10, colors: ['#FFFFFF', '#BDEBFF'], speed: 3, life: 20, shape: 'circle', size: 5 });
             }
@@ -262,7 +313,15 @@ MODES.swim = (() => {
         for (const o of S.obs) {
             if (o.y < P.y - 100) continue;
             if (o.y > P.y + 100) break;
-            if (under || P.stun > 0) break;
+            if (under || P.leap > 0 || P.stun > 0) break;
+            if (o.wash) continue;
+            if (c.ability === 'tough' && (o.kind === 'noodle' ? Math.abs(P.y - o.y) < 14 && Math.abs(P.x - o.x) < o.w / 2 + 16 : o.kind === 'tube' && dist(P.x, P.y, o.x, o.y) < o.r + 20)) {
+                // Harry is too big to be bothered by pool toys
+                o.wash = 1; o.washV = o.x < P.x ? -9 : 9; o.hit = 20;
+                Sound.play('boing');
+                Game.addScore(25, o.x, o.y - 40, '#FFD400');
+                continue;
+            }
             if (o.kind === 'noodle') {
                 if (Math.abs(P.y - o.y) < 12 && Math.abs(P.x - o.x) < o.w / 2 + 12) { o.hit = 20; bump(o, 'Noodle bonk!'); }
             } else if (o.kind === 'ball') {
@@ -517,7 +576,7 @@ MODES.swim = (() => {
     function drawPlayer(g, i) {
         const c = Game.char;
         if (P.ko) { Coop.drawBubble(g, c, P.ko.x, P.ko.y - camY, i); return; }
-        Coop.label(g, P.x, P.y - camY - c.h - (P.dive > 0 ? 50 : 34), i);
+        Coop.label(g, P.x, P.y - camY - c.h - (P.dive > 0 ? 50 : 34) - leapHeight(), i);
         if (P.inv > 0 && Math.floor(P.inv / 4) % 2 === 0) return;
         const x = P.x, y = P.y - camY;
         if (P.dive > 0) {
@@ -530,8 +589,16 @@ MODES.swim = (() => {
             g.beginPath(); g.arc(x, y - 70, 10, -Math.PI / 2, -Math.PI / 2 + TAU * left); g.stroke();
             return;
         }
+        if (P.leap > 0) {
+            // up in the air, with a shadow on the water below
+            const h = leapHeight();
+            g.fillStyle = 'rgba(10,50,120,0.3)'; g.beginPath(); g.ellipse(x, y, 24 - h * 0.1, 7, 0, 0, TAU); g.fill();
+            drawChar(g, c, x, y - h + 4, { t: Game.t, facing: P.facing, air: true, scale: 0.95 + h * 0.003, rot: (0.5 - P.leap / P.leapMax) * 0.9 * P.facing });
+            return;
+        }
         const bob = Math.sin(Game.t * 0.2) * 2;
         const waterline = y - 6 + bob;
+        Powers.draw(g, P, x, y - c.h * 0.35, Math.max(c.w, c.h) * 0.75);
         g.save();
         g.beginPath(); g.rect(0, 0, W, waterline); g.clip();
         drawChar(g, c, x, y + 16 + bob, { t: Game.t, facing: P.facing, run: P.stun <= 0, rot: P.stun > 0 ? Math.sin(P.stun * 0.4) * 0.5 : 0, scale: 0.95 });
