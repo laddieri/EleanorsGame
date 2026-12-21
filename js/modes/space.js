@@ -192,6 +192,7 @@ MODES.space = (() => {
             const first = PL.find(p => active(p) && camX + p.sx >= S.check.x);
             if (first) Checkpoint.reach(S, S.check.x + 60, clamp(first.y - 60, 120, H - 120));
         }
+        Coop.team(PL, { at: p => ({ x: camX + p.sx, y: p.y - 10 }), gap: (a, b) => dist(a.sx, a.y, b.sx, b.y) / 62, can: active });
     }
 
     function updateOne(i) {
@@ -271,7 +272,7 @@ MODES.space = (() => {
             } else P.combo = 0;
         }
 
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         for (const s of S.stars) {
             if (s.got) continue;
             if (magnet && dist(s.x, s.y, X, P.y) < 170) { s.x += (X - s.x) * 0.12; s.y += (P.y - s.y) * 0.12; }

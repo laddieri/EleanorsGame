@@ -527,7 +527,7 @@ MODES.walk = (() => {
         } else if (P.pounding) {
             P.vx = 0;
         } else {
-            const maxSp = c.speed;
+            const maxSp = c.speed * (Coop.buddy() ? 1.3 : 1);
             const acc = P.onGround ? 0.8 : 0.5;
             if (charging) {
                 P.vx *= 0.7;
@@ -655,6 +655,20 @@ MODES.walk = (() => {
             }
         }
 
+        // ---- boing off your partner's head! (hold jump to go really high) ----
+        const mate = Game.coop && !P.onGround && P.vy > 0 && PL.find(o => o !== P && active(o) && o.state === 'play');
+        if (mate && P.x + P.w > mate.x + 3 && P.x < mate.x + mate.w - 3 && prevBottom <= mate.y + 12 + Math.abs(mate.vy) && P.y + P.h >= mate.y) {
+            const big = I.jump || P.pounding;
+            P.y = mate.y - P.h;
+            P.vy = big ? -c.jump * 1.4 : -8;
+            P.pounding = false; P.dashT = 0; P.cut = false; P.coyote = 0; P.jumpBuf = 0;
+            P.airJumps = 0; P.dashUsed = false;
+            P.sx = 0.75; P.sy = 1.3;
+            mate.sx = 1.4; mate.sy = 0.6;
+            if (mate.vy < 0) mate.vy = 1;
+            Coop.headBounce(PL.indexOf(P), P.x + P.w / 2, P.y + P.h, big);
+        }
+
         // squash & stretch relaxes back
         P.sx = lerp(P.sx, 1, 0.2);
         P.sy = lerp(P.sy, 1, 0.2);
@@ -669,7 +683,7 @@ MODES.walk = (() => {
     function interact() {
         const c = Game.char;
         const cx = P.x + P.w / 2, cy = P.y + P.h / 2;
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
 
         for (const s of L.stars) {
             if (s.got || s.off) continue;
@@ -783,6 +797,13 @@ MODES.walk = (() => {
             const used = L.solids.filter(s => s.kind === 'box').map(b => b.used && !L.tacos.some(k => k.box === b && !k.got));
             Checkpoint.reach(L, L.check.x, GY - 110, used);
         }
+        Coop.team(PL, {
+            at: p => ({ x: p.x + p.w / 2, y: p.y + p.h / 2 }),
+            gap: (a, b) => Math.max(Math.abs(a.x + a.w / 2 - b.x - b.w / 2) / 85, Math.abs(a.y + a.h - b.y - b.h) / 60),
+            can: p => active(p) && p.state === 'play' && p.onGround,
+            press: true,
+            done: p => { p.vy = -7; p.onGround = false; p.coyote = 0; p.charge = 0; }     // hooray hop
+        });
         updateCamera();
     }
 
@@ -798,9 +819,10 @@ MODES.walk = (() => {
                 const tx = mate ? mate.x + mate.w / 2 : P.safeX + P.w / 2;
                 const ty = mate ? mate.y + mate.h / 2 - 30 : P.safeY + P.h / 2 - 30;
                 if (Coop.floatTo(P, tx, ty)) {
-                    const b = P.ko;
                     Coop.pop(P, i);
-                    P.x = b.x - P.w / 2; P.y = b.y - P.h / 2;
+                    // pop out right where your partner is, so you never end up inside a wall
+                    P.x = tx - P.w / 2;
+                    P.y = (mate ? mate.y + mate.h : P.safeY + P.h) - P.h;
                     P.vx = 0; P.vy = -6; P.inv = 90; P.onGround = false;
                     P.trail.length = 0;
                 }
@@ -1394,6 +1416,7 @@ MODES.walk = (() => {
         for (let i = PL.length - 1; i >= 0; i--) { Game.use(i); P = PL[i]; drawPlayer(g, i); }
         Game.use(-1);
         P = PL[0];
+        if (Game.coop) Coop.hint(g, (PL[0].x + PL[1].x + 30) / 2 - cam.x, Math.min(PL[0].y, PL[1].y) - cam.y - 40);
         if (L.boss) BlobKing.drawFront(g, Game.t, cam.y);
         if (theme.front) theme.front(g, world);
         FX.draw(g, cam.x, cam.y);

@@ -183,6 +183,7 @@ MODES.ski = (() => {
         }
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
+        Coop.team(PL, { at: p => ({ x: p.x, y: p.y - 30 }), gap: (a, b) => dist(a.x, a.y, b.x, b.y) / 52, can: p => active(p) && p.crash <= 0 });
         const on = PL.filter(active);
         if (!on.length) return;
         const lead = on.reduce((a, b) => (b.y > a.y ? b : a));
@@ -388,7 +389,7 @@ MODES.ski = (() => {
         }
 
         // collecting
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         for (const s of S.stars) {
             if (s.got) continue;
             const sy = s.air ? s.y - 50 : s.y;

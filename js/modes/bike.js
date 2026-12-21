@@ -236,6 +236,7 @@ MODES.bike = (() => {
             if (first) Checkpoint.reach(B, B.check.x + 60, BASE - 120);
         }
         if (!Game.coop) return;
+        Coop.team(PL, { at: p => ({ x: p.x, y: p.y - 50 }), gap: (a, b) => dist(a.x, a.y, b.x, b.y) / 48, can: p => active(p) && p.crash <= 0 && p.bubble <= 0 });
 
         // 2 players share the screen: if you fall way behind, you bubble along
         camX = cam0; camY = camY0;
@@ -474,7 +475,7 @@ MODES.bike = (() => {
     }
 
     function interact(c) {
-        const magnet = c.ability === 'magnet';
+        const magnet = c.ability === 'magnet' || Coop.buddy();
         const px = P.x, py = P.y - 40;
         for (const s of B.stars) {
             if (s.got) continue;
