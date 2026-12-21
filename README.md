@@ -58,6 +58,27 @@ Every level has three stars to earn:
 You get 3 hearts per level (Harry gets 5). Eat 🌮 **tacos** for extra hearts.
 Your progress and best scores are saved in your browser.
 
+### 🚩 Checkpoints
+
+There's a flag about halfway through every level. Once you pass it, running out
+of hearts isn't so bad: choose **Go from the Flag** and you start again right
+there, with the stars and babies you had when you reached it. (Going back to the
+map forgets the flag.)
+
+## 🏠 The Axolotl House
+
+Every baby you rescue moves into the Axolotl House when you finish the level —
+can you bring home all 99? Open it from the level map.
+
+- Walk around and bump into babies (or tap them) to say hi. They all have names!
+- The gold stars you collect go in your star jar when you finish a level. Spend
+  them at **Mama's Shop** (stand next to it and press ↓, or use the Shop button).
+- **Toys** go in the house and the babies play on them: a slide, a ball pit, bunk
+  beds, a train that drives around the room and lots more.
+- **Hats** can be worn by anyone in the family, in every level!
+- Already played before the house was built? You start with some stars for the
+  ratings you earned, and babies from your ★★★ levels have already moved in.
+
 ## The 7 kinds of levels (3 worlds × 10 = 30 levels, plus 3 bonus 3D levels)
 
 Every special level (ski, bike, swim, trampoline, space) comes right after a
@@ -141,7 +162,11 @@ js/audio.js         8-bit music and sound effects
 js/input.js         keyboard, touch and gamepad
 js/art.js           stars, tacos, hearts, axolotls, clouds
 js/characters.js    the family! looks, speed, jump and powers
+js/hats.js          the hats from the shop
 js/coop.js          2-player helpers: rescue bubbles and P1/P2 labels
+js/checkpoint.js    the halfway flags
+js/levels.js        the list of all the levels
+js/house.js         the Axolotl House, its toys and the shop
 js/modes/walk.js    meadow levels
 js/modes/ski.js     ski levels
 js/modes/bike.js    bike levels
@@ -156,8 +181,9 @@ js/game.js          level list, hearts & score, menus, main loop
 
 - **Make someone jump higher:** in `js/characters.js`, change a character's `jump`.
 - **Make someone faster:** change their `speed`.
-- **Add a new level:** add a line to the `LEVELS` list at the top of `js/game.js`
+- **Add a new level:** add a line to the `LEVELS` list in `js/levels.js`
   (`d` is how hard it is, from `0` to `1`).
+- **Invent a toy or a hat:** add one to `TOYS` in `js/house.js` or `HATS` in `js/hats.js`.
 - **New axolotl jokes:** add to `AXOLOTL_QUIPS` in `js/art.js`.
 - **Change the music:** the songs are at the bottom of `js/audio.js` — each word
   like `C5` or `G4` is a note, and `.` is a rest.

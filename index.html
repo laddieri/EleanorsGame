@@ -55,6 +55,7 @@
                         <button class="menu-item btn small ghost" data-action="to-chars">◀ <span id="playingAs"></span></button>
                         <h2>Pick a Level</h2>
                         <span id="totalStars" class="total-stars"></span>
+                        <button class="menu-item btn small pink" data-action="house">🏠 Axolotl House</button>
                     </div>
                     <div id="levelGrid"></div>
                 </div>
@@ -86,12 +87,34 @@
                         <div><span>💗 Baby axolotls</span><b id="cBabies">0</b></div>
                         <div><span>🏆 Score</span><b id="cScore">0</b> <em id="cBest" class="best">NEW BEST!</em></div>
                     </div>
+                    <p class="house-news" id="cHouse"></p>
                     <p class="hint" id="cHint"></p>
                     <div class="row">
                         <button id="btnNext" class="menu-item btn big pink default" data-action="next">Next Level ▶</button>
                         <button class="menu-item btn" data-action="replay">↻ Replay</button>
                         <button class="menu-item btn" data-action="to-levels">🗺️ Map</button>
+                        <button class="menu-item btn" data-action="house">🏠 House</button>
                     </div>
+                </div>
+            </div>
+
+            <!-- AXOLOTL HOUSE: buttons on top of the room, and the shop -->
+            <div id="houseBar">
+                <button class="btn small pink" data-action="shop">🛍️ Shop</button>
+                <button class="btn small" data-action="to-levels">🗺️ Map</button>
+            </div>
+            <div id="scr-shop" class="overlay">
+                <div class="menu-panel wide">
+                    <div class="menu-head">
+                        <button class="menu-item btn small ghost" data-action="shop-close">◀ House</button>
+                        <button class="menu-item btn small shop-tab" data-action="shop-tab" data-tab="toys">🧸 Toys</button>
+                        <button class="menu-item btn small shop-tab" data-action="shop-tab" data-tab="hats">🎩 Hats</button>
+                        <h2>Mama's Shop</h2>
+                        <span id="shopStars" class="total-stars"></span>
+                    </div>
+                    <p class="shop-msg" id="shopMsg"></p>
+                    <div id="shopWho" class="shop-who"></div>
+                    <div id="shopGrid" class="shop-grid"></div>
                 </div>
             </div>
 
@@ -100,9 +123,10 @@
                 <div class="panel">
                     <h2>Oh no!</h2>
                     <p class="sub" id="oSub"></p>
-                    <p class="hint">Out of hearts — but heroes never give up! Tip: eat 🌮 tacos for extra hearts.</p>
+                    <p class="hint" id="oHint">Out of hearts — but heroes never give up! Tip: eat 🌮 tacos for extra hearts.</p>
                     <div class="row">
-                        <button class="menu-item btn big pink default" data-action="retry">↻ Try Again</button>
+                        <button id="btnRetry" class="menu-item btn big pink default" data-action="retry">↻ Try Again</button>
+                        <button id="btnStartOver" class="menu-item btn" data-action="restart">⏮ Start Over</button>
                         <button class="menu-item btn" data-action="to-levels">🗺️ Map</button>
                         <button class="menu-item btn" data-action="to-chars">👤 Character</button>
                     </div>
@@ -130,7 +154,9 @@
     <script src="js/input.js"></script>
     <script src="js/art.js"></script>
     <script src="js/characters.js"></script>
+    <script src="js/hats.js"></script>
     <script src="js/coop.js"></script>
+    <script src="js/checkpoint.js"></script>
     <script src="js/modes/walk.js"></script>
     <script src="js/modes/ski.js"></script>
     <script src="js/modes/bike.js"></script>
@@ -138,6 +164,8 @@
     <script src="js/modes/bounce.js"></script>
     <script src="js/modes/space.js"></script>
     <script src="js/modes/sky.js"></script>
+    <script src="js/levels.js"></script>
+    <script src="js/house.js"></script>
     <script src="js/game.js"></script>
 </body>
 </html>

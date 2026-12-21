@@ -84,11 +84,20 @@ MODES.swim = (() => {
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        S.check = { y: S.len * 0.47, on: false };
         PL = Game.players.map((pl, i) => ({
             x: laneX(2) + LANE_W / 2 + (Game.coop ? (i ? 60 : -60) : 0), y: 0, vx: 0, speed: 0, dive: 0, cool: 0, stun: 0, inv: 0, dead: false, facing: 1, ko: null }));
         P = PL[0];
         camY = P.y - PY;
         return { stars: total };
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        PL.forEach(p => { p.y = S.check.y; p.inv = 120; });
+        // cannonballs we already passed don't jump again
+        for (const cb of S.cannon) if (cb.y < S.check.y + 200) cb.state = 'done';
+        camY = P.y - PY;
     }
 
     const diveLen = () => (Game.char.ability === 'floaty' ? DIVE * 2 : DIVE); // Ricky Fish is a natural!
@@ -174,6 +183,10 @@ MODES.swim = (() => {
 
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
+        if (!S.check.on && Game.state === 'play') {
+            const first = PL.find(p => active(p) && p.y >= S.check.y);
+            if (first) Checkpoint.reach(S, first.x, first.y - 60);
+        }
 
         if (!Game.coop) { camY = P.y - PY; return; }
         // 2 players: keep the leader on screen; if you fall way behind, you bubble along
@@ -551,6 +564,7 @@ MODES.swim = (() => {
         }
         drawDeck(g);
         drawFinish(g);
+        Checkpoint.drawGate(g, (POOL_L + POOL_R) / 2, S.check.y - camY, (POOL_R - POOL_L) / 2 + 14, S.check.on);
         for (const s of S.stars) {
             if (s.got) continue;
             const y = s.y - camY;
@@ -596,6 +610,7 @@ MODES.swim = (() => {
         music: 'swim', icon: '🏊',
         tip: '← → swim sideways · hold ↓ to kick FAST · SPACE to dive under kids & noodles!',
         debug: () => ({ S, P, PL }),
+        data: () => S, resume,
         init, update, draw, dying, progress
     };
 })();

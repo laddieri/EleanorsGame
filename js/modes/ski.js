@@ -98,6 +98,7 @@ MODES.ski = (() => {
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        S.check = { y: S.len * 0.48, on: false };
         PL = Game.players.map((pl, i) => ({
             x: S.pathX(0) + (Game.coop ? (i ? 40 : -40) : 0), y: 0, vx: 0, speed: 0, air: 0, airMax: 1, fromRamp: false, spin: 0, spinDone: false,
             crash: 0, inv: 0, trail: [], combo: 0, facing: 1, dead: false, gi: 0, ko: null }));
@@ -106,6 +107,17 @@ MODES.ski = (() => {
         flakes = [];
         for (let i = 0; i < 70; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, s: 1 + Math.random() * 2.5, v: 0.5 + Math.random() });
         return { stars: total };
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        PL.forEach((p, i) => {
+            p.y = S.check.y;
+            p.x = S.pathX(p.y) + (Game.coop ? (i ? 40 : -40) : 0);
+            p.inv = 120;
+            p.gi = S.gates.filter(gt => gt.y <= p.y).length;
+        });
+        camY = PL[0].y - PY;
     }
 
     const base = () => 4.6 + lvl.d * 1.8;
@@ -157,6 +169,7 @@ MODES.ski = (() => {
             FX.text(W / 2, lead.y + 80, 'Uh oh... a GIANT SNOWBALL!', '#7FD4FF', 28);
             FX.shake(5);
         }
+        if (!S.check.on && Game.state === 'play' && lead.y >= S.check.y) Checkpoint.reach(S, lead.x, lead.y - 60);
         const Bl = S.ball;
         if (Bl && !Bl.stopped) {
             const v = base() + 0.6 + lvl.d * 0.8;
@@ -572,6 +585,7 @@ MODES.ski = (() => {
         }
 
         drawLodge(g);
+        Checkpoint.drawGate(g, S.pathX(S.check.y), S.check.y - camY, 130, S.check.on);
         S.gates.forEach(gt => { const y = gt.y - camY; if (y > -60 && y < H + 60) drawGate(g, gt); });
         for (const s of S.stars) {
             if (s.got) continue;
@@ -625,6 +639,7 @@ MODES.ski = (() => {
         music: 'ski', icon: '⛷️',
         tip: '← → steer  ·  hold ↓ to go FAST  ·  SPACE hop & spin  ·  stay ahead of the giant snowball!',
         debug: () => ({ S, P, PL }),
+        data: () => S, resume,
         init, update, draw, dying, progress
     };
 })();

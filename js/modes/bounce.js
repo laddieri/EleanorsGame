@@ -98,6 +98,10 @@ MODES.bounce = (() => {
         lvl = level;
         pal = PALETTES[level.pal || 0];
         const total = build(level);
+        // the checkpoint is a plain, still trampoline near the middle with nobody on it
+        const calm = T.tramps.filter(tr => tr.kind === 'normal' && !tr.amp && !T.kids.some(k => k.tr === tr));
+        const off = (tr) => Math.abs(tr.x - T.finishX / 2);
+        T.check = { tr: calm.reduce((a, b) => (off(b) < off(a) ? b : a)), on: false };
         const first = T.tramps[0];
         PL = [];
         Coop.each(Game.players, (pl, i) => {
@@ -109,6 +113,13 @@ MODES.bounce = (() => {
         P = PL[0];
         cam = { x: 0, y: 0 };
         return { stars: total };
+    }
+
+    // Start again from the checkpoint
+    function resume() {
+        const tr = T.check.tr;
+        PL.forEach((p, i) => { p.x = tr.x + tr.w / 2 - i * 30; p.y = tr.y - 120 - i * 40; p.lastT = tr; p.inv = 90; });
+        cam.x = clamp(P.x - W * 0.35, 0, T.end - W);
     }
 
     const kidPos = (k) => ({ x: k.tr.x + k.tr.w * k.side, y: k.tr.y - 20 - Math.abs(Math.sin(t * k.speed + k.phase)) * k.h });
@@ -186,6 +197,10 @@ MODES.bounce = (() => {
             }
         });
         P = PL[0];
+        const ck = T.check;
+        if (!ck.on && Game.state === 'play' && PL.some(p => active(p) && p.state === 'play' && p.x >= ck.tr.x)) {
+            Checkpoint.reach(T, ck.tr.x + ck.tr.w / 2, ck.tr.y - 140);
+        }
         if (!Game.coop) return;
 
         // 2 players share one screen: keep the camera between them
@@ -524,6 +539,7 @@ MODES.bounce = (() => {
         drawFloor(g);
         drawSnackBar(g);
         for (const tr of T.tramps) drawTramp(g, tr);
+        Checkpoint.drawFlag(g, T.check.tr.x + 4 - cam.x, T.check.tr.y - cam.y, T.check.on);
         for (const s of T.stars) {
             if (s.got) continue;
             const x = s.x - cam.x;
@@ -545,6 +561,7 @@ MODES.bounce = (() => {
         music: 'bounce', icon: '🤸',
         tip: '← → steer · HOLD SPACE as you land for a BIG bounce · ↓ drop faster · don\'t hit the floor!',
         debug: () => ({ T, P, PL, cam }),
+        data: () => T, resume,
         init, update, draw, dying, progress
     };
 })();
