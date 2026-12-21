@@ -36,6 +36,7 @@ const Game = {
         this.state = s;
         this.stateT = 0;
         document.body.classList.toggle('in-house', s === 'house');
+        document.body.classList.toggle('in-map', s === 'map');
         Input.clearPressed();
     },
 
@@ -246,7 +247,6 @@ const UI = {
         Sound.play('click');
         const c = this.current;
         if (c === 'chars') { if (this.pickFor === 1) this.showChars(0); else this.show('title'); }
-        else if (c === 'levels') this.showChars();
         else if (c === 'pause') this.resume();
         else if (c === 'shop') this.closeShop();
         else if (c === 'complete' || c === 'over') this.showLevels();
@@ -284,16 +284,20 @@ const UI = {
     },
 
     showLevels() {
+        // walk on from wherever we've just been
+        const from = Game.state === 'house' ? WorldMap.HOUSE : Game.mode ? Game.level.index : null;
         Checkpoint.clear();
-        Game.setState('menu');
         Game.mode = null;
         Game.endLevel();
         FX.clear();
+        this.hide();
+        Game.setState('map');
         Sound.music('title');
-        this.buildLevels();
-        this.show('levels');
-        const next = document.querySelector('.level-btn.next') || document.querySelector('.level-btn:not([disabled])');
-        if (next) this.select(next, false);
+        const total = LEVELS.reduce((n, l) => n + (Save.data.best[l.id] ? Save.data.best[l.id].rating : 0), 0);
+        this.el('totalStars').textContent = `★ ${total} / ${LEVELS.length * 3}`;
+        const who = (Game.twoP ? Game.picks : [Game.picks[0]]).filter(Boolean);
+        this.el('playingAs').textContent = who.map(c => `${c.emoji} ${c.name}`).join(' & ');
+        WorldMap.start(from);
     },
 
     pause() {
@@ -334,7 +338,7 @@ const UI = {
         this.el('cHint').textContent = rating === 3
             ? (last ? 'You are a SUPERSTAR! Can you get ★★★ on every level?' : 'PERFECT! Every star earned!')
             : `For ★★★: ${hints.join(' and ')}!`;
-        this.el('btnNext').textContent = last || (lv.bonus && !this.nextLevel()) ? '🗺️ Level Map' : 'Next Level ▶';
+        this.el('btnNext').textContent = last || (lv.bonus && !this.nextLevel()) ? '🗺️ World Map' : 'Next Level ▶';
         this.show('complete');
     },
 
@@ -447,38 +451,32 @@ const UI = {
         });
     },
 
-    buildLevels() {
-        const grid = this.el('levelGrid');
-        grid.innerHTML = '';
-        let total = 0;
-        for (let w = 0; w < 4; w++) {
-            const bonus = w === 3;
-            const row = document.createElement('div');
-            row.className = 'world-row' + (bonus ? ' bonus-row' : '');
-            row.innerHTML = bonus ? `<div class="world-name">✨ 3D Bonus<small>Sky Paths</small></div>`
-                                  : `<div class="world-name">World ${w + 1}<small>${WORLD_NAMES[w]}</small></div>`;
-            for (const lv of LEVELS.filter(l => (bonus ? l.bonus : l.world === w + 1 && !l.bonus))) {
-                const i = lv.index;
-                const best = Save.data.best[lv.id];
-                const rating = best ? best.rating : 0;
-                total += rating;
-                const locked = !levelOpen(lv);
-                const b = document.createElement('button');
-                b.className = 'menu-item level-btn ' + (lv.mode === 'boss' ? 'boss ' : '') + (bonus ? 'w3d' : 'w' + (w + 1));
-                b.dataset.action = 'level';
-                b.dataset.idx = i;
-                if (locked) b.disabled = true;
-                if (i === Save.data.unlocked - 1 && !best) b.classList.add('next');
-                b.innerHTML = locked
-                    ? `<span class="lv-icon">🔒</span><span class="lv-num">${lv.label}</span><span class="lv-name">???</span>`
-                    : `<span class="lv-icon">${levelLook(lv).icon}</span><span class="lv-num">${lv.label}</span><span class="lv-name">${lv.name}</span><span class="lv-stars">${'★'.repeat(rating)}<em>${'★'.repeat(3 - rating)}</em></span>`;
-                row.appendChild(b);
-            }
-            grid.appendChild(row);
+    // The name of the world you're looking at (w = 0, 1 or 2)
+    showWorldName(w) {
+        this.el('mapTitle').textContent = `World ${w + 1}: ${WORLD_NAMES[w]}`;
+        document.querySelectorAll('.map-world').forEach(b => b.classList.toggle('pink', +b.dataset.world === w));
+    },
+
+    // The card at the bottom of the world map (lv = null means the Axolotl House)
+    showStop(lv, open) {
+        const set = (id, text) => { this.el(id).textContent = text; };
+        const best = lv && Save.data.best[lv.id];
+        const btn = this.el('mapGo');
+        btn.disabled = !open;
+        btn.textContent = !lv ? '🏠 Go In' : open ? '▶ Play!' : '🔒';
+        if (!lv) {
+            const n = House.babyCount();
+            set('mapIcon', '🏠'); set('mapName', 'Axolotl House');
+            set('mapInfo', `${n} ${n === 1 ? 'baby lives' : 'babies live'} here · ⭐ ${House.data.stars.toLocaleString()} to spend`);
+            return;
         }
-        this.el('totalStars').textContent = `★ ${total} / ${LEVELS.length * 3}`;
-        const who = (Game.twoP ? Game.picks : [Game.picks[0]]).filter(Boolean);
-        this.el('playingAs').textContent = who.map(c => `${c.emoji} ${c.name}`).join(' & ');
+        set('mapIcon', open ? levelLook(lv).icon : '☁️');
+        set('mapName', `${lv.mode === 'boss' ? '' : lv.label + ' · '}${open ? lv.name : '???'}`);
+        const babies = [0, 1, 2].filter(k => (House.data.babies[lv.id] || 0) & (1 << k)).length;
+        const need = lv.bonus ? LEVELS.find(l => l.world === lv.world) : LEVELS[lv.index - 1];
+        set('mapInfo', !open ? (lv.bonus ? `Reach ${need.label} to open the rainbow!` : levelOpen(need) ? `Finish ${need.name} to get here!` : 'Keep going to find out what\'s here!')
+            : best ? `${'★'.repeat(best.rating)}${'☆'.repeat(3 - best.rating)} · 💗 ${babies}/3 · 🏆 ${best.score.toLocaleString()}`
+            : `New! ${lv.mode === 'boss' ? 'Bop the Grumpy Blob King!' : 'Can you get ★★★?'}`);
     },
 
     onAction(el) {
@@ -501,7 +499,8 @@ const UI = {
                 Game.char = Game.picks[0];
                 this.showLevels();
             }
-        } else if (a === 'level') Game.startLevel(+el.dataset.idx);
+        } else if (a === 'map-go') WorldMap.enter();
+        else if (a === 'map-world') WorldMap.showWorld(+el.dataset.world);
         else if (a === 'to-title') this.showTitle();
         else if (a === 'to-chars') this.showChars(0);
         else if (a === 'to-levels') this.showLevels();
@@ -692,6 +691,10 @@ function tick() {
             House.update();
             FX.update();
             break;
+        case 'map':
+            WorldMap.update();
+            FX.update();
+            break;
         case 'complete':
         case 'over':
         case 'menu':
@@ -711,6 +714,8 @@ function render() {
         drawHUD(ctx);
     } else if (Game.state === 'house') {
         House.draw(ctx);
+    } else if (Game.state === 'map') {
+        WorldMap.draw(ctx);
     } else {
         drawTitleScene(ctx);
         FX.draw(ctx);
@@ -799,11 +804,22 @@ function boot() {
         if (el && !el.disabled) UI.onAction(el);
     });
     document.addEventListener('pointerdown', () => Sound.unlock(), { passive: true });
-    canvas.addEventListener('pointerdown', (e) => {
-        if (Game.state !== 'house' || UI.active()) return;
+    const spot = (e) => {
         const r = canvas.getBoundingClientRect();
-        House.tap((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H);
+        return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
+    };
+    canvas.addEventListener('pointerdown', (e) => {
+        if (UI.active()) return;
+        if (Game.state === 'house') House.tap(...spot(e));
+        else if (Game.state === 'map') WorldMap.down(...spot(e));
     });
+    window.addEventListener('pointermove', (e) => {
+        const map = Game.state === 'map';
+        if (map) WorldMap.move(spot(e)[0]);
+        canvas.style.cursor = map && e.target === canvas && WorldMap.stopAt(...spot(e)) != null ? 'pointer' : '';
+    });
+    window.addEventListener('pointerup', () => { if (Game.state === 'map') WorldMap.up(); });
+    window.addEventListener('pointercancel', () => WorldMap.cancel());
     document.getElementById('btnPause').addEventListener('click', (e) => { e.currentTarget.blur(); UI.pause(); });
     document.querySelectorAll('.music-btn').forEach(b => { b.textContent = Sound.isMusicOn() ? '🔊' : '🔇'; });
     // hovering with the mouse moves the menu highlight too
