@@ -13,15 +13,20 @@ const BABY_NAMES = ('Pip Boba Mochi Bubbles Noodle Peanut Sprinkle Waffle Pickle
     'Squish Button Pudding Ziggy Peaches Nugget Tofu Gummy Wiggles Olive Cupcake Pancake Bean Dumpling Skittle Poppy Blueberry Fizz Sunny ' +
     'Pretzel Toast Popcorn Kiwi Snickers Doodle Churro Pixel Mango Cookie Tater Lemon Ripple Boop Cricket Maple Pasta Scoot Jiggles Clover ' +
     'Raisin Echo Nacho Fern Puddle Turnip Cloud Honey Ravioli Zoom Berry Gizmo Meatball Twinkle Radish Comet Bagel Moss Tickle Donut Pepper ' +
-    'Splash Acorn Yoyo Truffle Sushi Banjo Cherry Fudge Rocket Lulu Crumpet Tango Beep Plum Oreo Wobble Sprout Jam Kazoo Snoot Dumbo Star').split(' ');
+    'Splash Acorn Yoyo Truffle Sushi Banjo Cherry Fudge Rocket Lulu Crumpet Tango Beep Plum Oreo Wobble Sprout Jam Kazoo Snoot Dumbo Star ' +
+    'Prince Duchess Jester Sparkle Wiggly Hopper Confetti Giggles Hero').split(' ');
 const BABY_COLORS = ['#FFC6E4', '#FFB6D9', '#D9C6FF', '#BFF0D8', '#FFD9B8', '#BFE3FF', '#FFF0A8'];
 const BABY_LINES = ['Boop!', 'You found me!', 'I love it here!', 'Is it snack time?', 'Watch me wiggle!', 'Play with me!', 'Best. House. Ever.', 'Wheee!', 'I made a friend!', 'You\'re my hero!'];
+
+// Which level's babies get which names. (Boss levels go last so that adding them didn't rename anyone.)
+const NAME_ORDER = [...LEVELS.filter(l => l.mode !== 'boss'), ...LEVELS.filter(l => l.mode === 'boss')];
+const KING_LINES = ['BEST DAY EVER!', 'Bounce on my head!', 'Friends are the best treasure!', 'I am still a LITTLE grumpy.', 'Has anyone seen my slippers?', 'Royal cuddle time!'];
 
 const House = (() => {
     const FY = 460;        // the floor
     const ROOM = 2400;     // how wide the house is
     const SHOP_X = 330;    // Mama's shop stand
-    let PL = [], P, babies = [], cam = 0, t = 0, ball = null, fresh = new Set(), talker = null;
+    let PL = [], P, babies = [], cam = 0, t = 0, ball = null, fresh = new Set(), talker = null, king = null;
 
     // ---------------------------------------------------------
     //  WHAT'S SAVED: stars to spend, babies found, toys and hats
@@ -202,11 +207,13 @@ const House = (() => {
         PL = Game.players.map((pl, i) => ({ x: 150 - i * 60, y: FY, vx: 0, vy: 0, ground: true, facing: 1, sy: 1 }));
         P = PL[0];
         ball = owns('ball') ? newBall() : null;
+        // once you've made friends with him, the Blob King lives here too!
+        king = Save.data.best['w3-boss'] ? { x: 560, y: FY + 4, dir: 1, sq: 0, timer: 100, walk: false, line: KING_LINES[0], sayT: 0, cool: 60 } : null;
         babies = [];
-        LEVELS.forEach((lv, li) => {
+        LEVELS.forEach((lv) => {
             for (let k = 0; k < 3; k++) {
                 if (!has(lv.id, k)) continue;
-                const n = li * 3 + k;
+                const n = NAME_ORDER.indexOf(lv) * 3 + k;
                 babies.push({
                     name: BABY_NAMES[n % BABY_NAMES.length], from: lv.name, color: BABY_COLORS[Math.floor(hash(n) * BABY_COLORS.length)],
                     x: 440 + Math.random() * (ROOM - 520), y: FY, dir: Math.random() < 0.5 ? 1 : -1, lane: Math.random() * 62, ph: n * 17,
@@ -267,6 +274,23 @@ const House = (() => {
         if (--b.timer <= 0) decide(b);
     }
 
+    function kingTalk() {
+        king.line = KING_LINES[Math.floor(Math.random() * KING_LINES.length)];
+        king.sayT = 130; king.cool = 420; king.sq = 0.5;
+    }
+
+    function updateKing() {
+        king.sq *= 0.9;
+        if (king.sayT > 0) king.sayT--;
+        if (king.cool > 0) king.cool--;
+        if (king.walk) {
+            king.x += king.dir * 0.7;
+            if (king.x < 520) king.dir = 1;
+            if (king.x > ROOM - 120) king.dir = -1;
+        }
+        if (--king.timer <= 0) { king.walk = !king.walk; king.timer = 120 + Math.random() * 240; if (Math.random() < 0.4) king.dir *= -1; }
+    }
+
     function updatePlayer(i) {
         const I = Input.held, IP = Input.pressed, c = Game.char;
         const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
@@ -277,6 +301,12 @@ const House = (() => {
         if (!P.ground) {
             P.vy += c.gravity || 0.62;
             P.y += P.vy;
+            // the Blob King's head is very bouncy
+            if (king && P.vy > 0 && Math.abs(P.x - king.x) < 60 && P.y > king.y - 88 && P.y - P.vy <= king.y - 80) {
+                P.y = king.y - 88; P.vy = I.jump ? -14 : -11; P.sy = 1.3; king.sq = 1;
+                Sound.play('boing');
+                if (king.sayT <= 0) kingTalk();
+            }
             const tr = toyById('tramp');
             const onTramp = owns('tramp') && Math.abs(P.x - tr.x) < 74 && P.vy > 0 && P.y >= FY - 30;
             if (onTramp) {
@@ -295,6 +325,7 @@ const House = (() => {
             Sound.play('boing');
         }
         for (const b of babies) if (b.cool <= 0 && Math.abs(b.x - P.x) < 34 && Math.abs(b.y - P.y) < 60) { sayHi(b); break; }
+        if (king && king.cool <= 0 && Math.abs(P.x - king.x) < 90) kingTalk();
         for (const id of fresh) if (Math.abs(toyById(id).x - P.x) < 110) { fresh.delete(id); FX.confetti(toyById(id).x, FY - 120, 50); Sound.play('win'); }
 
         if (IP.down && Math.abs(P.x - SHOP_X) < 90) UI.showShop('toys', Game.players[i].char);
@@ -306,6 +337,7 @@ const House = (() => {
         if (!UI.active()) Coop.each(PL, (p, i) => { P = p; if (!UI.active()) updatePlayer(i); });
         P = PL[0];
         babies.forEach(updateBaby);
+        if (king) updateKing();
         if (ball) {
             ball.vy += 0.4; ball.x += ball.vx; ball.y += ball.vy; ball.vx *= 0.99; ball.rot += ball.vx * 0.05;
             if (ball.y > FY - 20) { ball.y = FY - 20; ball.vy = ball.vy > 2 ? -ball.vy * 0.7 : 0; ball.vx *= 0.97; }
@@ -322,6 +354,7 @@ const House = (() => {
         let best = null, bd = 46;
         for (const b of babies) { const d = dist(x + cam, y, b.x, b.y + (b.on ? 0 : b.lane) - 12); if (d < bd) { bd = d; best = b; } }
         if (best) sayHi(best);
+        else if (king && dist(x + cam, y, king.x, king.y - 45) < 65) { kingTalk(); Sound.play('boing'); }
         else if (dist(x + cam, y, SHOP_X, FY - 60) < 90) UI.showShop('toys', Game.players[0].char);
     }
 
@@ -456,6 +489,12 @@ const House = (() => {
         }
         for (const b of babies) if (b.on) drawBabyAt(g, b);
         for (const o of TOYS) if (o.front && owns(o.id)) here(o, () => o.front(g, t));
+
+        if (king) {
+            const hop = king.walk ? Math.abs(Math.sin(t * 0.1)) * 8 : 0;
+            BlobKing.drawKing(g, king.x - cam, king.y - hop, { t, face: king.dir, sq: king.sq, mood: 'happy' });
+            if (king.sayT > 0) drawSpeech(g, clamp(king.x - cam, 150, W - 150), king.y - 126, king.line, Math.min(1, king.sayT / 15), '#8E5BD6');
+        }
 
         // everyone on the floor, the ones at the back first
         const floor = babies.filter(b => !b.on).sort((a, b) => a.lane - b.lane);

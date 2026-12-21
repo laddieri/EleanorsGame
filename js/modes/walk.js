@@ -297,6 +297,12 @@ MODES.walk = (() => {
 
     // Start again from the checkpoint flag
     function resume() {
+        if (L.boss) {
+            BlobKing.resume(Checkpoint.saved.extra);
+            PL.forEach(p => { p.inv = 90; });
+            PL[0].followers = L.babies.filter(b => b.got);
+            return;
+        }
         const boxes = L.solids.filter(s => s.kind === 'box');
         Checkpoint.saved.extra.forEach((used, i) => { if (used) boxes[i].used = true; });
         PL.forEach((p, i) => {
@@ -311,8 +317,9 @@ MODES.walk = (() => {
     function init(level) {
         t = 0;
         pal = PALETTES[level.pal || 0];
-        const total = build(level);
-        L.check = { x: findCheck(), on: false };
+        let total;
+        if (level.mode === 'boss') { L = BlobKing.build(level); total = L.stars.length; }
+        else { total = build(level); L.check = { x: findCheck(), on: false }; }
         PL = [];
         Coop.each(Game.players, (pl, i) => PL.push(makePlayer(i)));
         P = PL[0];
@@ -606,7 +613,7 @@ MODES.walk = (() => {
         const magnet = c.ability === 'magnet';
 
         for (const s of L.stars) {
-            if (s.got) continue;
+            if (s.got || s.off) continue;
             if (magnet) {
                 const dd = dist(cx, cy, s.x, s.y);
                 if (dd < 170) { s.x += (cx - s.x) * 0.12; s.y += (cy - s.y) * 0.12; }
@@ -614,10 +621,10 @@ MODES.walk = (() => {
             if (overlap(P, { x: s.x - 13, y: s.y - 13, w: 26, h: 26 })) { s.got = true; Game.collectStar(s.x, s.y); }
         }
         for (const k of L.tacos) {
-            if (!k.got && overlap(P, { x: k.x - 16, y: k.y - 14, w: 32, h: 28 })) { k.got = true; Game.collectTaco(k.x, k.y); }
+            if (!k.got && !k.off && overlap(P, { x: k.x - 16, y: k.y - 14, w: 32, h: 28 })) { k.got = true; Game.collectTaco(k.x, k.y); }
         }
         for (const b of L.babies) {
-            if (!b.got && overlap(P, { x: b.x - 22, y: b.y - 30, w: 44, h: 40 })) {
+            if (!b.got && !b.off && overlap(P, { x: b.x - 22, y: b.y - 30, w: 44, h: 40 })) {
                 b.got = true;
                 P.followers.push(b);
                 Game.collectBaby(b.x, b.y - 10);
@@ -646,6 +653,8 @@ MODES.walk = (() => {
         for (const f of L.friends) {
             if (Math.abs(f.x - cx) < 150 && Math.abs(GY - cy) < 200) f.show = 100;
         }
+
+        if (L.boss) { BlobKing.touch(P, hurt); return; }
 
         // Grab the flag!
         const fl = L.flag;
@@ -696,9 +705,11 @@ MODES.walk = (() => {
     function update() {
         t++;
         updateWorld();
+        if (L.boss) BlobKing.update(t, PL);
+        if (Game.state !== 'play') return;
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
-        if (!L.check.on && Game.state === 'play' && PL.some(p => active(p) && p.state === 'play' && p.x + p.w / 2 >= L.check.x)) {
+        if (!L.boss && !L.check.on && Game.state === 'play' && PL.some(p => active(p) && p.state === 'play' && p.x + p.w / 2 >= L.check.x)) {
             // remember which ⭐ boxes are used up (unless their taco is still waiting to be eaten)
             const used = L.solids.filter(s => s.kind === 'box').map(b => b.used && !L.tacos.some(k => k.box === b && !k.got));
             Checkpoint.reach(L, L.check.x, GY - 110, used);
@@ -1252,7 +1263,7 @@ MODES.walk = (() => {
             const x = dcr.x - cam.x;
             if (x > -80 && x < W + 80) drawDecor(g, dcr, x, GY - cam.y + 2);
         }
-        drawHouse(g);
+        if (!L.boss) drawHouse(g);
         for (const s of L.solids) {
             if (s.kind === 'ground') drawGround(g, s);
         }
@@ -1262,8 +1273,9 @@ MODES.walk = (() => {
         }
         L.plats.forEach(p => drawPlat(g, p));
         L.movers.forEach(m => drawMover(g, m));
-        drawFlag(g);
-        Checkpoint.drawFlag(g, L.check.x - cam.x, GY - cam.y, L.check.on);
+        if (L.boss) BlobKing.draw(g, Game.t, cam.y);
+        else drawFlag(g);
+        if (!L.boss) Checkpoint.drawFlag(g, L.check.x - cam.x, GY - cam.y, L.check.on);
         L.flowers.forEach(f => drawFlower(g, f));
         L.fires.forEach(f => drawFire(g, f));
         for (const f of L.fireballs) {
@@ -1275,11 +1287,11 @@ MODES.walk = (() => {
             g.fillStyle = '#222'; g.fillRect(x - 5, y - 3, 3, 4); g.fillRect(x + 2, y - 3, 3, 4);
         }
         for (const s of L.stars) {
-            if (s.got) continue;
+            if (s.got || s.off) continue;
             const x = s.x - cam.x;
             if (x > -30 && x < W + 30) drawStar(g, x, s.y - cam.y, Game.t + s.x * 0.1);
         }
-        for (const k of L.tacos) if (!k.got) drawTaco(g, k.x - cam.x, k.y - cam.y, Game.t);
+        for (const k of L.tacos) if (!k.got && !k.off) drawTaco(g, k.x - cam.x, k.y - cam.y, Game.t);
         for (const f of L.friends) {
             const x = f.x - cam.x;
             if (x < -200 || x > W + 200) continue;
@@ -1293,6 +1305,7 @@ MODES.walk = (() => {
         for (let i = PL.length - 1; i >= 0; i--) { Game.use(i); P = PL[i]; drawPlayer(g, i); }
         Game.use(-1);
         P = PL[0];
+        if (L.boss) BlobKing.drawFront(g, Game.t, cam.y);
         FX.draw(g, cam.x, cam.y);
         if (pal.night) {
             for (let i = 0; i < 18; i++) {

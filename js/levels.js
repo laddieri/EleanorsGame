@@ -3,9 +3,9 @@
 // ============================================================
 'use strict';
 
-// 3 worlds x 10 levels. Each world repeats the family's favourite adventures:
+// 3 worlds x 11 levels. Each world repeats the family's favourite adventures:
 // skiing, biking, swimming, the trampoline park and space — with a meadow walk
-// before each one!
+// before each one! The Grumpy Blob King is waiting at the end of each world.
 // (id and seed stay the same forever so saved stars and level layouts never move.)
 const LEVELS = [
     { id: 'w1-walk',  world: 1, mode: 'walk',  name: 'Axolotl Meadow',    d: 0.0,  pal: 0, seed: 1 * 7919 },
@@ -18,6 +18,7 @@ const LEVELS = [
     { id: 'w1-bounce', world: 1, mode: 'bounce', name: 'Bounce Park',     d: 0.1,  pal: 0, seed: 111 },
     { id: 'w1-walk5', world: 1, mode: 'walk',  name: 'Picnic Park',       d: 0.13, pal: 0, seed: 1304 },
     { id: 'w1-space', world: 1, mode: 'space', name: 'Starry Space',      d: 0.12, pal: 0, seed: 4 * 7919 },
+    { id: 'w1-boss',  world: 1, mode: 'boss',  name: 'Blob King Battle',  d: 0.1,  pal: 0, seed: 0 },
     { id: 'w2-walk',  world: 2, mode: 'walk',  name: 'Sunset Hills',      d: 0.4,  pal: 1, seed: 5 * 7919 },
     { id: 'w2-ski',   world: 2, mode: 'ski',   name: 'Snowball Peak',     d: 0.45, pal: 1, seed: 6 * 7919 },
     { id: 'w2-walk2', world: 2, mode: 'walk',  name: 'Golden Grove',      d: 0.42, pal: 1, seed: 2301 },
@@ -28,6 +29,7 @@ const LEVELS = [
     { id: 'w2-bounce', world: 2, mode: 'bounce', name: 'Super Bounce Arena', d: 0.5, pal: 1, seed: 222 },
     { id: 'w2-walk5', world: 2, mode: 'walk',  name: 'Dusky Meadow',      d: 0.56, pal: 1, seed: 2304 },
     { id: 'w2-space', world: 2, mode: 'space', name: 'Asteroid Alley',    d: 0.55, pal: 1, seed: 8 * 7919 },
+    { id: 'w2-boss',  world: 2, mode: 'boss',  name: 'Blob King Returns',  d: 0.5,  pal: 1, seed: 0 },
     { id: 'w3-walk',  world: 3, mode: 'walk',  name: 'Firefly Forest',    d: 0.8,  pal: 2, seed: 9 * 7919 },
     { id: 'w3-ski',   world: 3, mode: 'ski',   name: 'Midnight Mountain', d: 0.85, pal: 2, seed: 10 * 7919 },
     { id: 'w3-walk2', world: 3, mode: 'walk',  name: 'Moonbeam Marsh',    d: 0.82, pal: 2, seed: 3301 },
@@ -38,13 +40,14 @@ const LEVELS = [
     { id: 'w3-bounce', world: 3, mode: 'bounce', name: 'Glow Bounce',     d: 0.9,  pal: 2, seed: 333 },
     { id: 'w3-walk5', world: 3, mode: 'walk',  name: 'Starlight Path',    d: 0.96, pal: 2, seed: 3304 },
     { id: 'w3-space', world: 3, mode: 'space', name: 'Comet Chase',       d: 1.0,  pal: 2, seed: 12 * 7919 },
+    { id: 'w3-boss',  world: 3, mode: 'boss',  name: 'Blob King Party',  d: 0.9,  pal: 2, seed: 0 },
     // 3D bonus levels! Each one opens as soon as you reach its world.
     { id: 'b1-sky', world: 1, bonus: true, mode: 'sky', name: 'Cloud Path 3D',     d: 0.05, pal: 0, seed: 4401 },
     { id: 'b2-sky', world: 2, bonus: true, mode: 'sky', name: 'Sunset Skyway 3D',  d: 0.45, pal: 1, seed: 4402 },
     { id: 'b3-sky', world: 3, bonus: true, mode: 'sky', name: 'Starlight Road 3D', d: 0.85, pal: 2, seed: 4403 }
 ].map((l, i, all) => Object.assign(l, {
     index: i,
-    label: l.bonus ? `3D-${l.world}`
+    label: l.bonus ? `3D-${l.world}` : l.mode === 'boss' ? `👑${l.world}`
                    : `${l.world}-${all.slice(0, i).filter(o => o.world === l.world && !o.bonus).length + 1}`
 }));
 
@@ -78,5 +81,8 @@ function levelOpen(lv) {
         d.lastOpen = pick(V2, d.unlocked);
     }
     d.unlocked = Math.max(1, LEVELS.findIndex(l => l.id === d.lastOpen) + 1);
+    // Already beat the last level you unlocked? Then a new one was added after it: open that too.
+    while (d.unlocked < MAIN_LEVELS && d.best[LEVELS[d.unlocked - 1].id]) d.unlocked++;
+    d.lastOpen = LEVELS[d.unlocked - 1].id;
     Save.write();
 })();
