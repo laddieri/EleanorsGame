@@ -101,7 +101,7 @@ trampoline, walk, space — and then the boss!
   the red spiky ones!), jump over fire and pits, hit ⭐ boxes from below, bounce
   on pink & orange flowers, and grab the flagpole as high as you can. The babies
   you find bounce along behind you on tiny pogo sticks all the way home to
-  Mama Axolotl's house.
+  Mama Axolotl's house. Every meadow has its own big idea — see the list below!
 - ⛷️ **Ski** – steer down the mountain, hold ↓ to go faster, ski between the
   flags for combos, hop rocks, jump ramps and press SPACE in the air to SPIN.
   Halfway down, a **giant snowball** starts rolling after you — stay ahead of it!
@@ -124,6 +124,16 @@ trampoline, walk, space — and then the boss!
 - 🚀 **Space** – hold SPACE to fly up with your jetpack, dodge asteroids and
   comets (watch for the red ❗), fly through golden rings, and dock at the
   space station.
+
+### Every meadow is different!
+
+| World 1 | World 2 | World 3 |
+| --- | --- | --- |
+| 🌸 **Axolotl Meadow** – the classic! | 🎈 **Sunset Hills** – ride hot-air balloons up and down | ✨ **Firefly Forest** – it's dark! Run past the jars to wake the fireflies |
+| 🐝 **Bumblebee Field** – hop on a giant bee and fly over the big gaps | 🍂 **Golden Grove** – the big leaves fall when you stand on them, so keep hopping | 🌙 **Moonbeam Marsh** – moon jumps! You float super far |
+| 🌮 **Taco Hill** – it's raining tacos! Catch 10 little ones for an extra heart, and cross the salsa river on a taco boat | 🪷 **Pinky Pond** – lily pads sink slowly under your feet | 🦉 **Owl Hollow** – ride a gliding owl to the other side |
+| 🌈 **Rainbow Creek** – run up the rainbows and whoosh down | 🏮 **Lantern Lane** – pink and gold lanterns take turns | 🍄 **Glowworm Gully** – step on a glowing mushroom and the glowworms make a bridge |
+| 🧺 **Picnic Park** – bounce on wobbly jelly and climb giant sandwiches | 🍃 **Dusky Meadow** – swirly wind lifts you way up high | 🌠 **Starlight Path** – step on a star and the next one appears |
 
 ### ✨ 3D Bonus: Sky Paths 🌈
 
@@ -179,6 +189,8 @@ js/coop.js          2-player helpers: rescue bubbles and P1/P2 labels
 js/checkpoint.js    the halfway flags
 js/levels.js        the list of all the levels
 js/house.js         the Axolotl House, its toys and the shop
+js/modes/gadgets.js things to ride in the meadows: bees, balloons, rainbows...
+js/modes/themes.js  what makes each meadow level special
 js/modes/walk.js    meadow levels
 js/modes/boss.js    the Grumpy Blob King
 js/modes/ski.js     ski levels
@@ -196,6 +208,8 @@ js/game.js          level list, hearts & score, menus, main loop
 - **Make someone faster:** change their `speed`.
 - **Add a new level:** add a line to the `LEVELS` list in `js/levels.js`
   (`d` is how hard it is, from `0` to `1`).
+- **Change a meadow:** in `js/modes/themes.js`, change its colors (`pal`), its
+  plants (`decor`) or how floaty it is (`gravity`). Try making it rain more tacos!
 - **Invent a toy or a hat:** add one to `TOYS` in `js/house.js` or `HATS` in `js/hats.js`.
 - **New axolotl jokes:** add to `AXOLOTL_QUIPS` in `js/art.js`.
 - **Change the music:** the songs are at the bottom of `js/audio.js` — each word

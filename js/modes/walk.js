@@ -9,6 +9,8 @@ const MODES = {};
 MODES.walk = (() => {
     const GY = 450; // top of the ground
     let L, P, PL = [], cam, t = 0, pal;   // P = the player being updated, PL = all players
+    let theme = {};                       // what makes this level special (see themes.js)
+    let world = {};                       // everything a gadget or theme might want to look at
 
     const PALETTES = [
         { // World 1: sunny day
@@ -37,15 +39,16 @@ MODES.walk = (() => {
         const rng = makeRng(level.seed);
         L = {
             solids: [], plats: [], movers: [], fires: [], enemies: [], flowers: [], stars: [],
-            tacos: [], babies: [], friends: [], decor: [], fireballs: [], end: 0, flag: null, house: null
+            tacos: [], babies: [], friends: [], decor: [], fireballs: [], winds: [], end: 0, flag: null, house: null
         };
         let boxStars = 0;
         const spots = [];
 
+        const plants = theme.decor || ['tree', 'tree', 'pine', 'bush', 'bush', 'flowers', 'mushroom'];
         const ground = (x, w) => {
             L.solids.push({ x, y: GY, w, h: 300, kind: 'ground' });
             for (let xx = x + 30 + rng.int(0, 60); xx < x + w - 30; xx += rng.int(90, 220)) {
-                L.decor.push({ x: xx, kind: rng.pick(['tree', 'tree', 'pine', 'bush', 'bush', 'flowers', 'mushroom']), s: rng.range(0.8, 1.25), hue: rng() });
+                L.decor.push({ x: xx, kind: rng.pick(plants), s: rng.range(0.8, 1.25), hue: rng() });
             }
         };
         const block = (x, y, w, h) => { const b = { x, y, w, h, kind: 'block' }; L.solids.push(b); return b; };
@@ -70,6 +73,14 @@ MODES.walk = (() => {
             L.solids.push({ x, y, w: 40, h: 40, kind: 'box', item, used: false, bump: 0 });
             if (item === 'star') boxStars++;
         };
+
+        // the special things in gadgets.js (they live in L.movers)
+        const gadget = (kind, x, y, w, more) => {
+            const m = Object.assign({ kind, x, y, w, h: 18, x0: x, y0: y, dx: 0, dy: 0 }, more);
+            L.movers.push(m);
+            return m;
+        };
+        const T = { L, d, rng, ground, block, star, starArc, starRow, gadget };   // the tools a theme can build with
 
         // Each chunk starts with ground at x and returns where the next chunk begins.
         const C = {
@@ -207,7 +218,9 @@ MODES.walk = (() => {
         let x = 500;
 
         // --- Plan the chunks ---
-        const n = Math.round((4200 + d * 3200) / 400);
+        // (a theme's own chunks are longer, so those levels need fewer of them)
+        const n = Math.round((4200 + d * 3200) / 400) - (theme.chunks ? 1 + Math.round(d * 2) : 0);
+        let free = 0, special = 0;
         const pool = ['flat', 'pit', 'pit', 'plats', 'stairs', 'fire', 'enemies', 'boxes', 'flowerPit'];
         if (d >= 0.25) pool.push('mover', 'enemies', 'pit', 'fire');
         if (d >= 0.5) pool.push('plats', 'mover', 'enemies', 'flowerPit');
@@ -226,6 +239,12 @@ MODES.walk = (() => {
                 continue;
             }
             if (tacoAt.has(i)) { x = C.tacoTower(x); prev = 'tacoTower'; continue; }
+            // most of the free spots go to this level's own special chunks
+            if (theme.chunks && i > 0 && free++ % 3 !== 1) {
+                x = theme.chunks[special++ % theme.chunks.length](x, T);
+                prev = '';
+                continue;
+            }
             let k;
             do { k = rng.pick(pool); } while (k === prev && rng.chance(0.8));
             if (i === 0) k = 'flat';
@@ -316,7 +335,8 @@ MODES.walk = (() => {
 
     function init(level) {
         t = 0;
-        pal = PALETTES[level.pal || 0];
+        theme = THEMES.list[level.id] || {};
+        pal = Object.assign({}, PALETTES[level.pal || 0], theme.pal);
         let total;
         if (level.mode === 'boss') { L = BlobKing.build(level); total = L.stars.length; }
         else { total = build(level); L.check = { x: findCheck(), on: false }; }
@@ -324,6 +344,7 @@ MODES.walk = (() => {
         Coop.each(Game.players, (pl, i) => PL.push(makePlayer(i)));
         P = PL[0];
         cam = { x: 0, y: 0 };
+        world = { L, PL, cam, pal, t };
         return { stars: total };
     }
 
@@ -372,6 +393,10 @@ MODES.walk = (() => {
 
     function fall() {
         const c = Game.char;
+        if (theme.water) {
+            Sound.play('splash');
+            FX.burst(P.x + P.w / 2, GY + 60, { count: 16, colors: [theme.water, '#FFFFFF'], speed: 6, angle: -Math.PI / 2, spread: 1.4, life: 34, shape: 'circle', size: 6, gravity: 0.25 });
+        }
         // 2 players: float back to your partner instead of back in time
         const mate = Game.coop && PL.find(o => o !== P && active(o));
         const toMate = () => Coop.bubble(P, P.x + P.w / 2, cam.y + H - 60);
@@ -391,7 +416,7 @@ MODES.walk = (() => {
     function respawn() {
         P.x = P.safeX; P.y = P.safeY - 4;
         P.vx = 0; P.vy = 0; P.inv = 110; P.launch = 0;
-        P.pounding = false; P.dashT = 0; P.state = 'play';
+        P.pounding = false; P.dashT = 0; P.state = 'play'; P.onMover = null;
         FX.sparkle(P.x + P.w / 2, P.y + P.h / 2, '#FFFFFF');
     }
 
@@ -469,14 +494,17 @@ MODES.walk = (() => {
         const c = Game.char;
         const I = Input.held, IP = Input.pressed;
         // flower launches use normal gravity so floaty characters land in the same spot
-        const grav = P.launch > 0 ? 0.62 : (c.gravity || 0.62);
+        const grav = P.launch > 0 ? 0.62 : Math.max(0.3, (c.gravity || 0.62) * (theme.gravity || 1));
         const maxFall = c.maxFall || 13;
         const dir = (I.right ? 1 : 0) - (I.left ? 1 : 0);
         if (dir && P.dashT <= 0) P.facing = dir;
         if (P.inv > 0) P.inv--;
 
-        // carried by a moving cloud
-        if (P.onMover) { P.x += P.onMover.dx; P.y += P.onMover.dy; }
+        // carried by a moving cloud (or a bee, or an owl...)
+        const ride = P.onMover;
+        if (ride) { P.x += ride.dx; P.y += ride.dy; }
+        // sliding down a rainbow: how steep is it here? (more than 0 = downhill to the right)
+        const slope = ride && ride.kind === 'rainbow' ? GADGETS.rainbow.slopeAt(ride, P.x + P.w / 2) : 0;
 
         // Froggy's mega hop charge
         const charging = c.ability === 'megahop' && P.onGround && I.down;
@@ -502,7 +530,7 @@ MODES.walk = (() => {
                 P.vx *= 0.7;
             } else if (dir) {
                 P.vx += dir * acc;
-                const lim = P.launch > 0 ? 10 : maxSp;
+                const lim = P.launch > 0 ? 10 : maxSp + Math.max(0, slope * dir) * 5;
                 if (Math.abs(P.vx) > lim) P.vx = Math.sign(P.vx) * Math.max(lim, Math.abs(P.vx) - 0.6);
             } else if (P.launch <= 0) {
                 P.vx *= P.onGround ? 0.7 : 0.92;
@@ -510,6 +538,10 @@ MODES.walk = (() => {
             if (Math.abs(P.vx) < 0.05) P.vx = 0;
         }
         if (P.launch > 0) P.launch--;
+        if (slope && P.dashT <= 0) {
+            P.vx += slope * 0.4;
+            if (Math.abs(P.vx) > 5 && t % 4 === 0) FX.burst(P.x + P.w / 2, P.y + P.h, { count: 2, colors: ['#FF5A6E', '#FFE14D', '#4AA8FF', '#A06BFF'], speed: 1.5, life: 24, shape: 'star', size: 5, gravity: 0 });
+        }
 
         // ---- jumping (with a little forgiveness built in) ----
         if (IP.jump) P.jumpBuf = 8; else if (P.jumpBuf > 0) P.jumpBuf--;
@@ -553,6 +585,14 @@ MODES.walk = (() => {
             }
         }
 
+        // ---- swirly wind lifts you up (but not in the middle of a ground pound) ----
+        if (!P.pounding) {
+            for (const z of L.winds) {
+                const mid = P.x + P.w / 2;
+                if (mid > z.x && mid < z.x + z.w && P.y + P.h > z.top) { P.vy = Math.max(P.vy - 1.2, Math.min(P.vy, -6)); P.cut = false; P.airJumps = 0; P.dashUsed = false; }
+            }
+        }
+
         // ---- move sideways and bump into walls ----
         P.x += P.vx;
         if (P.x < 0) { P.x = 0; P.vx = 0; }
@@ -586,11 +626,27 @@ MODES.walk = (() => {
         }
         if (P.vy >= 0) {
             for (const p of L.plats.concat(L.movers)) {
-                const top = p.y;
-                const lenient = p.dy > 0 ? p.dy + 1 : 1;
+                if (p.off) continue;
+                const gad = GADGETS[p.kind] || {};
+                let top = p.y, lenient = Math.abs(p.dy || 0) + 1;
+                if (gad.topAt) {
+                    // curved like a rainbow: stay stuck to it while you run up or down
+                    top = gad.topAt(p, P.x + P.w / 2);
+                    if (top == null) continue;
+                    lenient = 14;
+                    if (ride === p && prevBottom > top - 14) P.y = Math.max(P.y, top - P.h);
+                }
                 if (P.x + P.w > p.x + 4 && P.x < p.x + p.w - 4 && prevBottom <= top + lenient && P.y + P.h >= top) {
                     P.y = top - P.h;
                     land(p, impactVy);
+                    if (gad.bounce) {
+                        // jelly! boing!
+                        p.squish = 1;
+                        P.vy = -gad.bounce; P.onGround = false; P.coyote = 0; P.cut = false;
+                        P.sx = 0.75; P.sy = 1.3;
+                        Sound.play('boing');
+                        break;
+                    }
                     if (p.x0 != null) P.onMover = p;
                 }
             }
@@ -674,7 +730,16 @@ MODES.walk = (() => {
     }
 
     function updateWorld() {
+        world.t = t;
         for (const m of L.movers) {
+            if (m.kind) {
+                const ox = m.x, oy = m.y;
+                m.warp = false;
+                GADGETS[m.kind].update(m, world);
+                m.dx = m.warp ? 0 : m.x - ox;      // warp = it popped up somewhere new, so don't drag anyone along
+                m.dy = m.warp ? 0 : m.y - oy;
+                continue;
+            }
             const nx = m.x0 + Math.sin(t * m.speed + m.phase) * m.amp;
             m.dx = nx - m.x; m.dy = 0;
             m.x = nx;
@@ -707,6 +772,7 @@ MODES.walk = (() => {
         updateWorld();
         if (L.boss) BlobKing.update(t, PL);
         if (Game.state !== 'play') return;
+        if (theme.tick) theme.tick(world);
         Coop.each(PL, (p, i) => { P = p; updateOne(i); });
         P = PL[0];
         if (!L.boss && !L.check.on && Game.state === 'play' && PL.some(p => active(p) && p.state === 'play' && p.x + p.w / 2 >= L.check.x)) {
@@ -892,6 +958,7 @@ MODES.walk = (() => {
     function drawDecor(g, dcr, x, y) {
         const p = pal;
         const s = dcr.s;
+        if (THEMES.decor[dcr.kind]) { THEMES.decor[dcr.kind](g, x, y, s, dcr.hue, p, Game.t); return; }
         if (dcr.kind === 'tree') {
             g.fillStyle = p.trunk; g.fillRect(x - 6 * s, y - 50 * s, 12 * s, 50 * s);
             g.fillStyle = p.leaf2;
@@ -929,6 +996,20 @@ MODES.walk = (() => {
             g.beginPath(); g.arc(x, y - 16, 15, Math.PI, 0); g.fill();
             g.fillStyle = '#FFFFFF';
             g.beginPath(); g.arc(x - 6, y - 22, 3, 0, TAU); g.arc(x + 6, y - 20, 2.5, 0, TAU); g.fill();
+        }
+    }
+
+    // A river along the bottom of the pits (the ground gets painted over it)
+    function drawWater(g, color) {
+        const y = GY + 40 - cam.y;
+        g.fillStyle = color;
+        g.beginPath(); g.moveTo(0, H);
+        for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, y + Math.sin((x + cam.x) * 0.03 + Game.t * 0.05) * 4);
+        g.lineTo(W, H); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 24; i++) {
+            const x = (i * 57 - cam.x) % (W + 60);
+            g.fillRect((x + W + 60) % (W + 60) - 30, y + 14 + (i % 3) * 16 + Math.sin(Game.t * 0.05 + i) * 2, 22, 3);
         }
     }
 
@@ -1016,6 +1097,8 @@ MODES.walk = (() => {
 
     function drawMover(g, m) {
         const x = m.x - cam.x, y = m.y - cam.y;
+        if (x > W + 100 || x + m.w < -100) return;
+        if (m.kind) { GADGETS[m.kind].draw(g, x, y, m, world); return; }
         g.fillStyle = pal.night ? '#C8D0F0' : '#FFFFFF';
         rrect(g, x, y, m.w, 20, 10); g.fill();
         g.beginPath();
@@ -1258,7 +1341,9 @@ MODES.walk = (() => {
 
     function draw(g) {
         drawSky(g, pal, Game.t, cam.x);
+        if (theme.back) theme.back(g, world);
         drawHills(g, pal, cam.x, cam.y);
+        if (theme.water) drawWater(g, theme.water);
         for (const dcr of L.decor) {
             const x = dcr.x - cam.x;
             if (x > -80 && x < W + 80) drawDecor(g, dcr, x, GY - cam.y + 2);
@@ -1306,6 +1391,7 @@ MODES.walk = (() => {
         Game.use(-1);
         P = PL[0];
         if (L.boss) BlobKing.drawFront(g, Game.t, cam.y);
+        if (theme.front) theme.front(g, world);
         FX.draw(g, cam.x, cam.y);
         if (pal.night) {
             for (let i = 0; i < 18; i++) {

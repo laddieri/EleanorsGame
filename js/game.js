@@ -58,7 +58,7 @@ const Game = {
         if (Checkpoint.saved) { Checkpoint.restore(this.mode.data()); this.mode.resume(); }
         UI.hide();
         this.setState('intro');
-        Sound.music(this.mode.music);
+        Sound.music(levelLook(lv).music);
     },
 
     collectStar(x, y) {
@@ -471,7 +471,7 @@ const UI = {
                 if (i === Save.data.unlocked - 1 && !best) b.classList.add('next');
                 b.innerHTML = locked
                     ? `<span class="lv-icon">🔒</span><span class="lv-num">${lv.label}</span><span class="lv-name">???</span>`
-                    : `<span class="lv-icon">${MODES[lv.mode].icon}</span><span class="lv-num">${lv.label}</span><span class="lv-name">${lv.name}</span><span class="lv-stars">${'★'.repeat(rating)}<em>${'★'.repeat(3 - rating)}</em></span>`;
+                    : `<span class="lv-icon">${levelLook(lv).icon}</span><span class="lv-num">${lv.label}</span><span class="lv-name">${lv.name}</span><span class="lv-stars">${'★'.repeat(rating)}<em>${'★'.repeat(3 - rating)}</em></span>`;
                 row.appendChild(b);
             }
             grid.appendChild(row);
@@ -612,11 +612,11 @@ function drawIntro(g) {
     g.lineWidth = 6; g.strokeStyle = '#FF4FA3'; g.stroke();
     if (Checkpoint.saved) outlinedText(g, '🚩 Back to the checkpoint!', W / 2, y - 134, 24, '#7FFFA0', '#0B4A2A');
     outlinedText(g, lv.bonus ? `✨ 3D BONUS ${lv.world} ✨` : lv.mode === 'boss' ? `WORLD ${lv.world} BOSS` : `WORLD ${lv.label}`, W / 2, y - 76, 22, '#FFD400', '#7A2A00');
-    outlinedText(g, `${MODES[lv.mode].icon} ${lv.name}`, W / 2, y - 34, 42, '#FFFFFF', '#FF4FA3');
+    outlinedText(g, `${levelLook(lv).icon} ${lv.name}`, W / 2, y - 34, 42, '#FFFFFF', '#FF4FA3');
     g.fillStyle = '#4A3A7A';
     g.font = `600 17px ${FONT}`;
     g.textAlign = 'center';
-    g.fillText(MODES[lv.mode].tip, W / 2, y + 14);
+    g.fillText(levelLook(lv).tip, W / 2, y + 14);
     g.fillStyle = '#E0457B';
     g.font = `700 18px ${FONT}`;
     if (Game.coop) {
